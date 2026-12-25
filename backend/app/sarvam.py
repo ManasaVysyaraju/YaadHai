@@ -4,10 +4,14 @@ Docs checked Dec 25, 2026:
   Speech to text (sync):  https://docs.sarvam.ai/api-reference/speech-to-text/transcribe
   Speech to text (batch): https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/batch-api
   Chat completions:       https://docs.sarvam.ai/api-reference/chat/chat-completions-v1
+  Text to speech:         https://docs.sarvam.ai/api-reference/text-to-speech/convert
+  Translation:            https://docs.sarvam.ai/api-reference/text/translate-text
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import os
 import shutil
@@ -20,6 +24,9 @@ import httpx
 BASE = "https://api.sarvam.ai"
 STT_MODEL = "saaras:v4"
 CHAT_MODEL = "sarvam-105b"
+SPEECH_MODEL = "bulbul:v4-flash"
+SPEECH_VOICE = "shubh_enhi_ads"
+TRANSLATE_MODEL = "mayura:v1"
 CALL_TIMEOUT_SECONDS = 15 * 60
 
 
@@ -157,3 +164,59 @@ def chat(messages: list[dict], max_tokens: int = 1500) -> str:
         return res.json()["choices"][0]["message"].get("content") or ""
     except (KeyError, IndexError, ValueError):
         raise SarvamError("Sarvam sent an answer the app could not read. Please try again.")
+
+
+def translate(text: str, language: str) -> str:
+    """Put a short card into another language with Mayura, in everyday words."""
+    try:
+        res = httpx.post(
+            f"{BASE}/translate",
+            headers={"api-subscription-key": _key()},
+            json={
+                "input": text,
+                "source_language_code": "auto",  # cards can mix languages
+                "target_language_code": language,
+                "model": TRANSLATE_MODEL,
+                "mode": "modern-colloquial",
+            },
+            timeout=30,
+        )
+    except httpx.HTTPError:
+        raise SarvamError("Could not reach Sarvam to translate the card. Please try again.")
+    if res.status_code != 200:
+        raise _http_error(res, "translating the card")
+    try:
+        translated = (res.json().get("translated_text") or "").strip()
+    except (AttributeError, ValueError):
+        translated = ""
+    if not translated:
+        raise SarvamError("Sarvam sent an empty translation. Please try again.")
+    return translated
+
+
+def speak(text: str, language: str) -> bytes:
+    """Read a short text aloud with Bulbul v4 Flash. Returns MP3 bytes; stores nothing."""
+    try:
+        res = httpx.post(
+            f"{BASE}/text-to-speech",
+            headers={"api-subscription-key": _key()},
+            json={
+                "text": text,
+                "language_code": language,
+                "model": SPEECH_MODEL,
+                "speaker": SPEECH_VOICE,
+                "output_audio_codec": "mp3",
+            },
+            timeout=60,
+        )
+    except httpx.HTTPError:
+        raise SarvamError("Could not reach Sarvam to read the card aloud. Please try again.")
+    if res.status_code != 200:
+        raise _http_error(res, "reading the card aloud")
+    try:
+        audio = base64.b64decode(res.json()["audios"][0])
+    except (KeyError, IndexError, TypeError, ValueError, binascii.Error):
+        audio = b""
+    if not audio:
+        raise SarvamError("Sarvam sent no audio. Please try again.")
+    return audio

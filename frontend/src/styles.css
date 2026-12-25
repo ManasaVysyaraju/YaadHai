@@ -1273,3 +1273,31 @@ select:focus {
   color: var(--accent-deep);
   margin: 0;
 }
+
+/* ---------- listen / translate ---------- */
+
+.language-picker {
+  margin-left: auto;
+}
+
+.language-picker select {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.moment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 8px;
+}
+
+.moment-actions .link-btn {
+  min-height: 40px;
+}

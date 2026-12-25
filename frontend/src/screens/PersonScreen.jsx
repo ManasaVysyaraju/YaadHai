@@ -7,13 +7,13 @@ import {
   MOMENT_TYPES,
   NudgePill,
   daysSummary,
-  formatDate,
   formatTime,
   typeMeta,
 } from "../components.jsx";
 import Recorder from "../capture/Recorder.jsx";
 import CallUpload from "../capture/CallUpload.jsx";
 import ReviewCards from "../capture/ReviewCards.jsx";
+import MomentCard, { LanguagePicker, savedLanguage } from "./MomentCard.jsx";
 
 const EMPTY_MOMENT = { text: "", type: "funny", event_date: "" };
 
@@ -24,6 +24,7 @@ export default function PersonScreen({ personId }) {
   const [drafts, setDrafts] = useState(null);
   const [people, setPeople] = useState([]);
   const [toast, setToast] = useState(null);
+  const [language, setLanguage] = useState(savedLanguage);
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -136,6 +137,7 @@ export default function PersonScreen({ personId }) {
       <div className="section-head">
         <h2>Moments</h2>
         {person.moments.length > 0 && <span className="count">{person.moments.length}</span>}
+        {person.moments.length > 0 && <LanguagePicker value={language} onChange={setLanguage} />}
       </div>
       {person.moments.length === 0 ? (
         <p className="muted empty-note">
@@ -143,21 +145,13 @@ export default function PersonScreen({ personId }) {
         </p>
       ) : (
         <ul className="moments">
-          {person.moments.map((m) => {
-            const meta = typeMeta(m.type);
-            return (
-              <li key={m.id} className={`moment ${m.type}`}>
-                <div className="moment-head">
-                  <span className="moment-icon" aria-hidden="true">
-                    {meta.icon}
-                  </span>
-                  <span className="moment-type">{meta.label}</span>
-                  {m.event_date && <span className="moment-date">{formatDate(m.event_date)}</span>}
-                </div>
-                <p className="moment-text">{m.text}</p>
-              </li>
-            );
-          })}
+          {person.moments.map((m) => (
+            <MomentCard key={`${m.id}-${language}`} moment={m} language={language} />
+          ))}
+          <li className="privacy">
+            🔒 When you listen to or translate a card, its text is sent to Sarvam. The audio and
+            translation are not saved.
+          </li>
         </ul>
       )}
     </section>

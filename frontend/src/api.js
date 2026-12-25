@@ -79,6 +79,14 @@ export const api = {
   },
   callStatus: (jobId) => request(`/api/notes/call/${jobId}`),
 
+  // A saved card in another language. Returns { text }.
+  translateMoment: (id, language) =>
+    request(`/api/moments/${id}/translate`, { method: "POST", body: JSON.stringify({ language }) }),
+
+  // A saved card read aloud. Returns { text, audio } where audio is base64 MP3.
+  speakMoment: (id, language) =>
+    request(`/api/moments/${id}/speech`, { method: "POST", body: JSON.stringify({ language }) }),
+
   // Save only the cards the user kept.
   approveCards: (cards) =>
     request("/api/moments/approve", { method: "POST", body: JSON.stringify({ cards }) }),

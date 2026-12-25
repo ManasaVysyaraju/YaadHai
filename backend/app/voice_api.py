@@ -1,0 +1,79 @@
+"""Hear a saved card (Bulbul) or see it in another language (Mayura).
+
+Works only on the visitor's own approved moments. Translations and audio are
+returned to the browser and never saved.
+"""
+
+from __future__ import annotations
+
+import base64
+import sqlite3
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from . import sarvam
+from .db import get_db
+from .sessions import current_user_id
+
+router = APIRouter(prefix="/api/moments")
+
+# Languages supported by both Mayura v1 and Bulbul v4 Flash.
+Language = Literal[
+    "bn-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN"
+]
+
+
+class TranslateIn(BaseModel):
+    language: Language
+
+
+class SpeechIn(BaseModel):
+    # "original" reads the card exactly as it was saved.
+    language: Language | Literal["original"] = "original"
+
+
+def _moment_text(conn: sqlite3.Connection, user_id: int, moment_id: int) -> str:
+    row = conn.execute(
+        """SELECT m.text FROM moments m JOIN people p ON p.id = m.person_id
+           WHERE m.id = ? AND p.user_id = ? AND m.approved = 1""",
+        (moment_id, user_id),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Moment not found.")
+    return row["text"]
+
+
+@router.post("/{moment_id}/translate")
+def translate_moment(
+    moment_id: int,
+    body: TranslateIn,
+    user_id: int = Depends(current_user_id),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    text = _moment_text(conn, user_id, moment_id)
+    try:
+        return {"text": sarvam.translate(text, body.language)}
+    except sarvam.SarvamError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
+@router.post("/{moment_id}/speech")
+def speak_moment(
+    moment_id: int,
+    body: SpeechIn,
+    user_id: int = Depends(current_user_id),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    """Returns the spoken text with the audio, so the screen always matches the voice."""
+    text = _moment_text(conn, user_id, moment_id)
+    voice_language = "en-IN"  # cards are written in simple English
+    try:
+        if body.language != "original":
+            text = sarvam.translate(text, body.language)
+            voice_language = body.language
+        audio = sarvam.speak(text, voice_language)
+    except sarvam.SarvamError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    return {"text": text, "audio": base64.b64encode(audio).decode("ascii")}

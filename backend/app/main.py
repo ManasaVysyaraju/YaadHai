@@ -14,6 +14,7 @@ from . import rules
 from .db import get_db, init_db
 from .notes_api import router as notes_router
 from .sessions import current_user_id
+from .voice_api import router as voice_router
 
 
 @asynccontextmanager
@@ -24,6 +25,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Yaad Hai?", lifespan=lifespan)
 app.include_router(notes_router)
+app.include_router(voice_router)
 
 
 # ---------- models ----------
