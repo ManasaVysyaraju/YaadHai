@@ -1,0 +1,159 @@
+"""Sarvam API calls. Backend only; the key never reaches the browser.
+
+Docs checked Dec 25, 2026:
+  Speech to text (sync):  https://docs.sarvam.ai/api-reference/speech-to-text/transcribe
+  Speech to text (batch): https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/batch-api
+  Chat completions:       https://docs.sarvam.ai/api-reference/chat/chat-completions-v1
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import tempfile
+from pathlib import Path
+from typing import Sequence
+
+import httpx
+
+BASE = "https://api.sarvam.ai"
+STT_MODEL = "saaras:v4"
+CHAT_MODEL = "sarvam-105b"
+CALL_TIMEOUT_SECONDS = 15 * 60
+
+
+class SarvamError(Exception):
+    """An error with a message that is safe and clear to show the user."""
+
+
+def _key() -> str:
+    key = os.environ.get("SARVAM_API_KEY", "").strip()
+    if not key:
+        raise SarvamError("The app is missing its Sarvam key. Add SARVAM_API_KEY to .env.")
+    return key
+
+
+def _http_error(res: httpx.Response, what: str) -> SarvamError:
+    try:
+        detail = res.json().get("error", {}).get("message", "")
+    except ValueError:
+        detail = ""
+    if res.status_code in (401, 403):
+        return SarvamError("Sarvam refused the API key. Check SARVAM_API_KEY in .env.")
+    if res.status_code == 402:
+        return SarvamError("The Sarvam account is out of credits.")
+    if res.status_code == 429:
+        return SarvamError(f"Sarvam is busy right now. Wait a moment and try {what} again.")
+    if res.status_code in (400, 422) and detail:
+        return SarvamError(f"Sarvam could not handle {what}: {detail}")
+    return SarvamError(f"Sarvam had a problem with {what} (error {res.status_code}). Please try again.")
+
+
+def transcribe_note(path: str, content_type: str, keyterms: Sequence[str] = ()) -> str:
+    """Short voice note (up to 30 seconds) with Saaras v4 in codemix mode."""
+    data = {"model": STT_MODEL, "mode": "codemix", "language_code": "unknown"}
+    if keyterms:
+        data["keyterms"] = json.dumps(list(keyterms)[:20])
+    try:
+        with open(path, "rb") as f:
+            res = httpx.post(
+                f"{BASE}/speech-to-text",
+                headers={"api-subscription-key": _key()},
+                files={"file": (Path(path).name, f, content_type or "application/octet-stream")},
+                data=data,
+                timeout=60,
+            )
+    except httpx.HTTPError:
+        raise SarvamError("Could not reach Sarvam to turn your note into text. Please try again.")
+    if res.status_code != 200:
+        raise _http_error(res, "your voice note")
+    return (res.json().get("transcript") or "").strip()
+
+
+def transcribe_call(path: str, keyterms: Sequence[str] = ()) -> str:
+    """Long call recording with the Saaras v4 Batch API, two speakers.
+
+    Returns the transcript as "Speaker 1: ..." lines. Result files are written to
+    a temporary folder and deleted before returning.
+    """
+    from sarvamai import SarvamAI  # imported here so tests do not need the SDK
+
+    out_dir = tempfile.mkdtemp(prefix="yh-call-")
+    try:
+        client = SarvamAI(api_subscription_key=_key())
+        job = client.speech_to_text_job.create_job(
+            model=STT_MODEL,
+            mode="codemix",
+            language_code="unknown",
+            with_diarization=True,
+            num_speakers=2,
+            keyterms=list(keyterms)[:20] or None,
+        )
+        job.upload_files(file_paths=[path], timeout=300)
+        job.start()
+        status = job.wait_until_complete(poll_interval=5, timeout=CALL_TIMEOUT_SECONDS)
+        if str(status.job_state).lower() != "completed":
+            raise SarvamError("Sarvam could not turn the recording into text. Please try again.")
+        results = job.get_file_results()
+        if results.get("failed") and not results.get("successful"):
+            reason = results["failed"][0].get("error_message") or "unknown reason"
+            raise SarvamError(f"Sarvam could not read the recording: {reason}")
+        job.download_outputs(output_dir=out_dir)
+        lines = []
+        for out in sorted(Path(out_dir).glob("*.json")):
+            lines.append(_call_text(json.loads(out.read_text(encoding="utf-8"))))
+        return "\n".join(line for line in lines if line).strip()
+    except SarvamError:
+        raise
+    except TimeoutError:
+        raise SarvamError("The recording took too long to process. Try a shorter recording.")
+    except Exception as e:  # SDK and network errors
+        status = getattr(e, "status_code", None)
+        if status in (401, 403):
+            raise SarvamError("Sarvam refused the API key. Check SARVAM_API_KEY in .env.")
+        raise SarvamError("Something went wrong while Sarvam read the recording. Please try again.")
+    finally:
+        shutil.rmtree(out_dir, ignore_errors=True)
+
+
+def _call_text(result: dict) -> str:
+    entries = (result.get("diarized_transcript") or {}).get("entries") or []
+    if entries:
+        lines = []
+        for e in entries:
+            speaker = str(e.get("speaker_id", "")).replace("speaker_", "")
+            try:
+                speaker = str(int(speaker) + 1)
+            except ValueError:
+                pass
+            text = (e.get("transcript") or "").strip()
+            if text:
+                lines.append(f"Speaker {speaker}: {text}")
+        return "\n".join(lines)
+    return (result.get("transcript") or "").strip()
+
+
+def chat(messages: list[dict], max_tokens: int = 1500) -> str:
+    """One Sarvam 105B reply. Reasoning is off so the whole budget goes to the answer."""
+    try:
+        res = httpx.post(
+            f"{BASE}/v1/chat/completions",
+            headers={"api-subscription-key": _key()},
+            json={
+                "model": CHAT_MODEL,
+                "messages": messages,
+                "reasoning_effort": None,
+                "temperature": 0.2,
+                "max_tokens": max_tokens,
+            },
+            timeout=90,
+        )
+    except httpx.HTTPError:
+        raise SarvamError("Could not reach Sarvam to find the moments. Please try again.")
+    if res.status_code != 200:
+        raise _http_error(res, "finding the moments")
+    try:
+        return res.json()["choices"][0]["message"].get("content") or ""
+    except (KeyError, IndexError, ValueError):
+        raise SarvamError("Sarvam sent an answer the app could not read. Please try again.")

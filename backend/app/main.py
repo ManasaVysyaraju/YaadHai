@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from . import rules
 from .db import get_db, init_db
+from .notes_api import router as notes_router
 from .sessions import current_user_id
 
 
@@ -22,6 +23,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Yaad Hai?", lifespan=lifespan)
+app.include_router(notes_router)
 
 
 # ---------- models ----------

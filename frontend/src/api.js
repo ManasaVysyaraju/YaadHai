@@ -5,9 +5,10 @@ export class ApiError extends Error {}
 async function request(path, options = {}) {
   let res;
   try {
+    const isForm = options.body instanceof FormData;
     res = await fetch(path, {
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
+      headers: isForm ? {} : { "Content-Type": "application/json" },
       ...options,
     });
   } catch {
@@ -43,6 +44,8 @@ const LABELS = {
   text: "the moment",
   type: "moment type",
   event_date: "event date",
+  person_id: "who it is about",
+  cards: "the cards",
 };
 
 function fieldLabel(err) {
@@ -56,4 +59,27 @@ export const api = {
   addPerson: (data) => request("/api/people", { method: "POST", body: JSON.stringify(data) }),
   addMoment: (personId, data) =>
     request(`/api/people/${personId}/moments`, { method: "POST", body: JSON.stringify(data) }),
+
+  // Voice note: up to 30 seconds. Returns { transcript, cards }. Nothing is saved.
+  voiceNote: (blob, personId) => {
+    const form = new FormData();
+    const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+    form.append("audio", blob, `note.${ext}`);
+    if (personId) form.append("person_id", String(personId));
+    return request("/api/notes/voice", { method: "POST", body: form });
+  },
+
+  // Call recording the user made themselves. Returns { job_id }.
+  uploadCall: (file, personId, consent) => {
+    const form = new FormData();
+    form.append("audio", file, file.name);
+    form.append("consent", consent ? "true" : "false");
+    if (personId) form.append("person_id", String(personId));
+    return request("/api/notes/call", { method: "POST", body: form });
+  },
+  callStatus: (jobId) => request(`/api/notes/call/${jobId}`),
+
+  // Save only the cards the user kept.
+  approveCards: (cards) =>
+    request("/api/moments/approve", { method: "POST", body: JSON.stringify({ cards }) }),
 };

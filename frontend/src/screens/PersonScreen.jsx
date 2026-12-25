@@ -11,12 +11,19 @@ import {
   formatTime,
   typeMeta,
 } from "../components.jsx";
+import Recorder from "../capture/Recorder.jsx";
+import CallUpload from "../capture/CallUpload.jsx";
+import ReviewCards from "../capture/ReviewCards.jsx";
 
 const EMPTY_MOMENT = { text: "", type: "funny", event_date: "" };
 
 export default function PersonScreen({ personId }) {
   const [person, setPerson] = useState(null);
   const [loadError, setLoadError] = useState(null);
+  const [mode, setMode] = useState(null); // null | record | upload | review
+  const [drafts, setDrafts] = useState(null);
+  const [people, setPeople] = useState([]);
+  const [toast, setToast] = useState(null);
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -31,6 +38,30 @@ export default function PersonScreen({ personId }) {
     setPerson(null);
     load();
   }, [load]);
+
+  const showCards = async (result) => {
+    let list;
+    try {
+      list = await api.listPeople();
+    } catch {
+      list = [person];
+    }
+    setPeople(list);
+    setDrafts(result);
+    setMode("review");
+  };
+
+  const closeCapture = () => {
+    setMode(null);
+    setDrafts(null);
+  };
+
+  const cardsSaved = (count) => {
+    closeCapture();
+    setToast(count === 1 ? "Saved 1 card" : `Saved ${count} cards`);
+    setTimeout(() => setToast(null), 3000);
+    load();
+  };
 
   if (loadError) return <ErrorBox message={loadError} onRetry={load} />;
   if (!person) return <Loading />;
@@ -57,7 +88,50 @@ export default function PersonScreen({ personId }) {
         </div>
       </div>
 
-      <MomentForm personId={person.id} name={person.name} onSaved={load} />
+      {mode === null && (
+        <>
+          <div className="capture-actions">
+            <button type="button" className="action main-action" onClick={() => setMode("record")}>
+              <span className="action-icon" aria-hidden="true">🎙</span>
+              <span>
+                <strong>Record a note</strong>
+                <small>30 seconds about your call</small>
+              </span>
+            </button>
+            <button type="button" className="action" onClick={() => setMode("upload")}>
+              <span className="action-icon" aria-hidden="true">⬆</span>
+              <span>
+                <strong>Upload a call</strong>
+                <small>A recording you made</small>
+              </span>
+            </button>
+          </div>
+          {toast && (
+            <p className="toast" role="status">
+              ✓ {toast}
+            </p>
+          )}
+          <details className="type-instead">
+            <summary>Or type a moment</summary>
+            <MomentForm personId={person.id} name={person.name} onSaved={load} />
+          </details>
+        </>
+      )}
+      {mode === "record" && (
+        <Recorder personId={person.id} name={person.name} onCards={showCards} onCancel={closeCapture} />
+      )}
+      {mode === "upload" && (
+        <CallUpload personId={person.id} name={person.name} onCards={showCards} onCancel={closeCapture} />
+      )}
+      {mode === "review" && drafts && (
+        <ReviewCards
+          drafts={drafts.cards}
+          transcript={drafts.transcript}
+          people={people}
+          onSaved={cardsSaved}
+          onCancel={closeCapture}
+        />
+      )}
 
       <div className="section-head">
         <h2>Moments</h2>
@@ -65,7 +139,7 @@ export default function PersonScreen({ personId }) {
       </div>
       {person.moments.length === 0 ? (
         <p className="muted empty-note">
-          Nothing saved yet. Add a small moment above so your first call has something to talk about.
+          Nothing saved yet. Record a short note after your next call, or type a moment.
         </p>
       ) : (
         <ul className="moments">
