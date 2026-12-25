@@ -1,0 +1,110 @@
+"""API tests: people, typed moments, nudge preview and session privacy.
+
+All names and phone numbers are invented.
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture()
+def app(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "test.db"))
+    from app.main import app as fastapi_app
+
+    return fastapi_app
+
+
+@pytest.fixture()
+def client(app):
+    with TestClient(app) as c:
+        yield c
+
+
+PAPA = {
+    "name": "Papa",
+    "relation": "Father",
+    "phone": "+91 90000 00001",
+    "call_gap_days": 3,
+    "allowed_days": [0, 1, 2, 4, 5, 6],  # Thursdays off
+    "preferred_time": "19:30",
+    "last_call_date": "2026-12-28",
+}
+
+
+def test_add_and_list_person(client):
+    r = client.post("/api/people", json=PAPA)
+    assert r.status_code == 201
+    people = client.get("/api/people", params={"today": "2026-12-28"}).json()
+    assert len(people) == 1
+    assert people[0]["name"] == "Papa"
+    assert people[0]["next_nudge_date"] == "2027-01-01"
+
+
+def test_person_needs_an_allowed_day(client):
+    r = client.post("/api/people", json={**PAPA, "allowed_days": []})
+    assert r.status_code == 422
+
+
+def test_bad_phone_is_rejected(client):
+    r = client.post("/api/people", json={**PAPA, "phone": "call me"})
+    assert r.status_code == 422
+
+
+def test_add_typed_moment_and_preview(client):
+    pid = client.post("/api/people", json=PAPA).json()["id"]
+    r = client.post(
+        f"/api/people/{pid}/moments",
+        json={"text": "Burnt the dosa and blamed the pan", "type": "funny"},
+    )
+    assert r.status_code == 201
+    person = client.get(f"/api/people/{pid}").json()
+    assert [m["text"] for m in person["moments"]] == ["Burnt the dosa and blamed the pan"]
+    listed = client.get("/api/people").json()[0]
+    assert listed["moment_count"] == 1
+    assert listed["latest_moment"]["text"] == "Burnt the dosa and blamed the pan"
+
+    assert client.get("/api/nudge/preview", params={"date": "2026-12-31"}).json()["nudge"] is None
+    nudge = client.get("/api/nudge/preview", params={"date": "2027-01-01"}).json()["nudge"]
+    assert nudge["person"]["name"] == "Papa"
+    assert nudge["moment"]["type"] == "funny"
+    assert nudge["tone"] == "playful"
+
+
+def test_dated_follow_up_moves_nudge_earlier(client):
+    nani = {**PAPA, "name": "Nani", "phone": "+91 90000 00002", "call_gap_days": 7,
+            "allowed_days": list(range(7)), "last_call_date": "2026-12-27"}
+    pid = client.post("/api/people", json=nani).json()["id"]
+    client.post(
+        f"/api/people/{pid}/moments",
+        json={"text": "Eye check-up", "type": "follow_up", "event_date": "2026-12-29"},
+    )
+    person = client.get(f"/api/people/{pid}", params={"today": "2026-12-28"}).json()
+    assert person["next_nudge_date"] == "2026-12-30"
+
+
+def test_empty_moment_is_rejected(client):
+    pid = client.post("/api/people", json=PAPA).json()["id"]
+    r = client.post(f"/api/people/{pid}/moments", json={"text": "   ", "type": "sweet"})
+    assert r.status_code == 422
+
+
+def test_sessions_are_private(app):
+    with TestClient(app) as meera, TestClient(app) as stranger:
+        pid = meera.post("/api/people", json=PAPA).json()["id"]
+        meera.post(f"/api/people/{pid}/moments", json={"text": "Saved a laddoo", "type": "sweet"})
+
+        assert stranger.get("/api/people").json() == []
+        assert stranger.get(f"/api/people/{pid}").status_code == 404
+        r = stranger.post(f"/api/people/{pid}/moments", json={"text": "x", "type": "funny"})
+        assert r.status_code == 404
+        assert stranger.get("/api/nudge/preview", params={"date": "2027-01-01"}).json()["nudge"] is None
+
+        assert len(meera.get("/api/people").json()) == 1
+
+
+def test_session_cookie_is_http_only(client):
+    r = client.get("/api/people")
+    cookie = r.headers["set-cookie"]
+    assert "yh_session=" in cookie
+    assert "HttpOnly" in cookie
