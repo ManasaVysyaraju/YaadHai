@@ -1,0 +1,36 @@
+# private notes (kept local only)
+CLAUDE.md
+PLAN.md
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# data and audio
+*.db
+*.sqlite
+*.sqlite3
+*.webm
+*.wav
+*.mp3
+*.m4a
+*.ogg
+uploads/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# node
+node_modules/
+dist/
+build/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
