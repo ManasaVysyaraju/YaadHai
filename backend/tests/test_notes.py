@@ -100,7 +100,7 @@ def test_invented_moment_is_dropped():
          "when": "next month", "tense": "future", "quote": "Papa agle mahine Goa ja rahe hain"},
     ]})
     cards = notes.find_moments(NOTE_INVENTED, TODAY, PEOPLE, chat=chat)
-    assert [c["text"] for c in cards] == ["Bought a new phone and is very happy"]
+    assert [c["text"] for c in cards] == ["Papa ne naya phone liya, bahut khush hain."]
 
 
 # 5. Unclear person and unclear date: suggest, but ask the user.
@@ -118,6 +118,23 @@ def test_unclear_person_and_date_are_flagged():
     assert card["event_date"] is None
     assert card["date_unclear"] is True
     assert card["when_said"] == "next week"
+
+
+# ---------- cards keep the words as they were said ----------
+
+def test_card_shows_the_words_as_said_not_the_ai_wording():
+    chat = fake_chat({"moments": [
+        {"person": "Mummy", "text": "Saved the last laddoo for the user", "type": "sweet",
+         "when": None, "tense": "past", "quote": "mummy ne mere liye last ladoo bachake rakha"},
+    ]})
+    [card] = notes.find_moments(NOTE_TWO, TODAY, PEOPLE, chat=chat)
+    assert card["text"] == "Mummy ne mere liye last laddoo bachake rakha."
+
+
+def test_call_dialogue_keeps_lines_without_speaker_labels():
+    transcript = "Speaker 1: Kya hua?\nSpeaker 2: Papa ne dosa jala diya!\nSpeaker 1: Phir se?"
+    said = notes.spoken_words("Papa ne dosa jala diya Phir se", transcript)
+    assert said == "Papa ne dosa jala diya!\nPhir se?"
 
 
 # ---------- robustness ----------

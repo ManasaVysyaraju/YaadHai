@@ -59,6 +59,18 @@ def test_original_card_is_spoken_as_saved(client, moment, spoken):
     assert spoken == [("Burnt the dosa", "en-IN")]
 
 
+@pytest.mark.parametrize("text,language", [
+    ("Papa ne dosa jala diya", "en-IN"),
+    ("Papa ने dosa जला दिया", "hi-IN"),
+    ("அப்பா dosa", "ta-IN"),
+])
+def test_original_card_uses_the_voice_for_its_script(client, spoken, text, language):
+    pid = client.post("/api/people", json=PAPA).json()["id"]
+    r = client.post(f"/api/people/{pid}/moments", json={"text": text, "type": "funny"})
+    client.post(f"/api/moments/{r.json()['id']}/speech", json={"language": "original"})
+    assert spoken == [(text, language)]
+
+
 def test_spoken_text_matches_shown_text(client, moment, spoken):
     r = client.post(f"/api/moments/{moment}/speech", json={"language": "hi-IN"})
     assert spoken == [(r.json()["text"], "hi-IN")]

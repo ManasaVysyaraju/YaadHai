@@ -1,7 +1,8 @@
 """Turn what the user said into draft moment cards.
 
-Sarvam 105B only finds the moments and words them. Plain code then:
+Sarvam 105B only finds the moments. Plain code then:
   - drops any card whose quote is not in the transcript (no invented facts),
+  - words the card with the transcript itself, so it reads as it was said,
   - matches the person to a saved person (or asks the user),
   - turns the date words into a date (or asks the user),
   - marks clearly sad or worrying moments as sensitive.
@@ -36,7 +37,7 @@ Rules:
 - Use only facts that were said. Never add details, reasons, feelings or names that were not said.
 - One moment per separate event or detail. Skip greetings, filler and small talk with no detail.
 - person: the family member the moment is about, written as the user said it (for example "Papa", "Nani"). Use null if it is not clear who it is about.
-- text: a short card, at most 15 words, in simple English, about that person. Keep Indian words such as dosa or laddoo.
+- text: a short note, at most 15 words, in simple English, about that person. Keep Indian words such as dosa or laddoo.
 - type: one of
     "follow_up"  a future event or plan worth asking about later, such as a check-up, exam, trip or function
     "funny"      something amusing
@@ -45,7 +46,7 @@ Rules:
   A routine appointment such as an eye check-up is "follow_up". If a moment is sad or worrying, always use "sensitive".
 - when: the exact words the user said for when the event happens or happened, copied as said and written in English letters (for example "Tuesday", "kal", "29 tarikh", "next week"). Use null if no time was said. Never work out a date yourself.
 - tense: "future" if the event has not happened yet, "past" if it already happened, otherwise "unknown".
-- quote: copy the exact words from the transcript that this moment comes from, unchanged and in the same script.
+- quote: copy the exact words from the transcript that this moment comes from, unchanged and in the same script. This is shown on the card, so copy the whole sentence, or the whole part of it about this moment, and nothing about other moments.
 
 If there is nothing worth saving, return {"moments": []}."""
 
@@ -100,25 +101,43 @@ def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def spoken_words(quote: str, transcript: str) -> Optional[str]:
+    """The part of the transcript the quote comes from, exactly as said. None if it was not said."""
+    q = _normalize(quote)
+    if not q:
+        return None
+    # Blank out speaker labels without moving anything, so positions still fit the transcript.
+    source = re.sub(r"(?i)speaker \d+\s*:", lambda m: " " * len(m.group()), transcript)
+    words = [
+        (word, m.start(), m.end())
+        for m in re.finditer(r"\S+", source)
+        for word in _normalize(m.group()).split()
+    ]
+    n = len(q.split())
+    best, span = 0.0, None
+    for size in (n, n - 1, n + 1):
+        if size < 1:
+            continue
+        for i in range(len(words) - size + 1):
+            window = " ".join(w for w, _, _ in words[i : i + size])
+            matcher = difflib.SequenceMatcher(None, q, window)
+            needed = max(best, MIN_QUOTE_MATCH)
+            if matcher.real_quick_ratio() < needed or matcher.quick_ratio() < needed:
+                continue
+            ratio = matcher.ratio()
+            if ratio >= MIN_QUOTE_MATCH and ratio > best:
+                best, span = ratio, (words[i][1], words[i + size - 1][2])
+        if best == 1.0:
+            break
+    if span is None:
+        return None
+    lines = (" ".join(line.split()) for line in source[span[0] : span[1]].splitlines())
+    return "\n".join(line for line in lines if line)
+
+
 def quote_in_transcript(quote: str, transcript: str) -> bool:
     """True if the quote (or something very close to it) is in the transcript."""
-    q, t = _normalize(quote), _normalize(transcript)
-    if not q:
-        return False
-    if q in t:
-        return True
-    q_words, t_words = q.split(), t.split()
-    n = len(q_words)
-    if n == 0 or len(t_words) == 0:
-        return False
-    best = 0.0
-    for size in {max(1, n - 1), n, n + 1}:
-        for i in range(0, max(1, len(t_words) - size + 1)):
-            window = " ".join(t_words[i : i + size])
-            best = max(best, difflib.SequenceMatcher(None, q, window).ratio())
-            if best >= MIN_QUOTE_MATCH:
-                return True
-    return False
+    return spoken_words(quote, transcript) is not None
 
 
 def person_mentioned(said: str, transcript: str) -> bool:
@@ -185,7 +204,8 @@ def find_moments(
     known_ids = {p["id"] for p in people}
     cards = []
     for d in extraction.moments:
-        if not quote_in_transcript(d.quote, transcript):
+        said = spoken_words(d.quote, transcript)
+        if said is None:
             continue  # not backed by what the user said
 
         if d.person and not person_mentioned(d.person, transcript):
@@ -198,7 +218,7 @@ def find_moments(
 
         event_date = resolve_when(d.when, today, d.tense)
         moment_type = d.type
-        if moment_type != "sensitive" and looks_sensitive(d.text, d.quote):
+        if moment_type != "sensitive" and looks_sensitive(d.text, said):
             moment_type = "sensitive"
 
         cards.append(
@@ -206,12 +226,12 @@ def find_moments(
                 "person_id": person_id,
                 "person_said": d.person,
                 "person_unclear": person_unclear,
-                "text": d.text.strip()[:200],
+                "text": said[:500],  # the most a saved card can hold
                 "type": moment_type,
                 "event_date": event_date.isoformat() if event_date else None,
                 "when_said": d.when,
                 "date_unclear": d.when is not None and event_date is None,
-                "quote": d.quote.strip(),
+                "quote": said,
             }
         )
         if len(cards) >= MAX_CARDS:

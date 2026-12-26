@@ -161,7 +161,7 @@ def test_call_upload_gives_cards_once_and_deletes_audio(client, fake_sarvam, see
 
     status = client.get(f"/api/notes/call/{job_id}").json()
     assert status["state"] == "done"
-    assert status["cards"][0]["text"] == "Burnt the dosa"
+    assert status["cards"][0]["text"] == "dosa jala diya"
     assert not os.path.exists(seen_paths[0])
     # Cards are handed over once and not kept on the server.
     assert client.get(f"/api/notes/call/{job_id}").status_code == 404

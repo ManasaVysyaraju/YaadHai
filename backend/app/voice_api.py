@@ -34,6 +34,29 @@ class SpeechIn(BaseModel):
     language: Language | Literal["original"] = "original"
 
 
+# Unicode blocks of the scripts Bulbul can read. Devanagari is read as Hindi.
+SCRIPTS = [
+    ("\u0900", "\u097f", "hi-IN"),
+    ("\u0980", "\u09ff", "bn-IN"),
+    ("\u0a00", "\u0a7f", "pa-IN"),
+    ("\u0a80", "\u0aff", "gu-IN"),
+    ("\u0b00", "\u0b7f", "od-IN"),
+    ("\u0b80", "\u0bff", "ta-IN"),
+    ("\u0c00", "\u0c7f", "te-IN"),
+    ("\u0c80", "\u0cff", "kn-IN"),
+    ("\u0d00", "\u0d7f", "ml-IN"),
+]
+
+
+def _voice_language(text: str) -> str:
+    """Pick the voice from the script, as cards keep the words as they were said."""
+    for ch in text:
+        for first, last, language in SCRIPTS:
+            if first <= ch <= last:
+                return language
+    return "en-IN"
+
+
 def _moment_text(conn: sqlite3.Connection, user_id: int, moment_id: int) -> str:
     row = conn.execute(
         """SELECT m.text FROM moments m JOIN people p ON p.id = m.person_id
@@ -68,7 +91,7 @@ def speak_moment(
 ):
     """Returns the spoken text with the audio, so the screen always matches the voice."""
     text = _moment_text(conn, user_id, moment_id)
-    voice_language = "en-IN"  # cards are written in simple English
+    voice_language = _voice_language(text)
     try:
         if body.language != "original":
             text = sarvam.translate(text, body.language)
