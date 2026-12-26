@@ -2,117 +2,148 @@
 
 **Other apps remind you to call. Yaad Hai? reminds you why.**
 
-Yaad Hai? ("Remember?") remembers small family moments and turns them into real reasons to call home.
+When you live away from home, "Call Papa" is easy to ignore. "Ask Papa if he burnt the dosa again" is not. Yaad Hai? ("Remember?") saves small family moments and turns them into reasons to call.
 
-Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), **Call Family More** track.
+Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), **Call Family More** track, Dec 25 to 30, 2026.
 
-> 🚧 **Being built Dec 25 to 30, 2026.** See [Status](#status) for what works today.
-
-## The problem
-
-When you live away from home, you mean to call your family but keep putting it off, or you don't know what to say. "Call Papa" is easy to ignore.
-
-"Ask Papa if he burnt the dosa again" is not.
+**Jump to:** [How it works](#how-it-works) · [Set it up](#set-it-up) · [Try it in two minutes](#try-it-in-two-minutes) · [Fix a problem](#fix-a-problem) · [What is built](#what-is-built)
 
 ## How it works
 
-After a call, you talk for up to 30 seconds, in whatever mix of languages comes naturally:
+1. **Add a person.** Enter their name and phone number, how often you want to call, and which days suit you.
+2. **Say what happened.** After a call, talk for up to 30 seconds in any mix of languages. You can also type a moment, or upload a call recording you made.
+3. **Check the cards.** The app turns what you said into short cards. You keep, edit or remove each one, and only the ones you keep are saved.
+4. **See when to call, and why.** The home screen shows a reason to call, and the calendar shows check-ups, birthdays and good days to call.
+
+For example, you say:
 
 > "Papa ne phir se dosa jala diya and he blamed the pan. Nani ka eye check-up Tuesday ko hai."
 
-Yaad Hai? turns that into cards like these:
+You get cards like these:
 
-| Card | About | Type | How it helps |
+| Card | About | Type | What it does |
 | --- | --- | --- | --- |
-| Burnt the dosa again and blamed the pan | Papa | 😄 Funny | A light way to start the next call |
-| Has an eye check-up on Tuesday | Nani | 📅 Follow-up | A reason to call the day after |
+| Burnt the dosa again and blamed the pan | Papa | 😄 Funny | Gives you a light way to start the next call |
+| Has an eye check-up on Tuesday | Nani | 📅 Follow-up | Goes on the calendar, with a call to ask about it the day after |
 
-You keep, edit or remove each card. Only the ones you keep are saved.
+There are two more types: 💛 Sweet, and 🤍 Sensitive for illness, money trouble or loss.
 
-*The family in this example is invented.*
+*The families in this README are invented.*
 
-## Status
+### The screens
 
-**Working now**
+| Screen | What you do there |
+| --- | --- |
+| **Home** | Tap the hanging phone for a reason to call. Open a person, call them, or add someone new. |
+| **Person** | Record a note, upload a call or type a moment, and see everything saved about them. |
+| **Moments** | See every card, filtered by person or type. Listen to a card, or read it in 10 Indian languages. |
+| **Calendar** | See what is coming up and when to call. Add a date yourself. |
 
-- Add family members, with how often you want to call and which days suit you
-- Record a voice note of up to 30 seconds and get moment cards
-- Upload a call recording you made, after confirming everyone on it agreed
-- Type a moment yourself
-- Review every card before it is saved; the app asks when a person or date is unclear
-- See the next nudge date for each person
-- Tap the hanging phone on the home screen for a reason to call, taken from your saved moments
-- See every moment in one place, by person or type
-- See check-ups, birthdays and good days to call on a calendar, and add a date
-- Listen to a saved card, or see it in 10 Indian languages: Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu
+### From your voice to a card
 
-**Coming next**
+```mermaid
+flowchart TD
+    A[Voice note] -->|Saaras v4| T[Text]
+    B[Call recording] -->|Saaras v4 Batch| T
+    T -->|Sarvam 105B| D[Draft cards]
+    D --> C[Plain code checks the quote, person and date]
+    C --> R{You review each card}
+    R -->|Keep| S[(Saved in SQLite)]
+    R -->|Remove| X[Not saved]
+    S --> H[Home, Moments and Calendar]
+```
 
-- The nudge message, sent on Telegram
-- A call card with one follow-up, one happy memory, one easy question and a Call button, which you can also hear
-- "Did you talk?" after each call
-- "Your 2026 with Papa", a card of the year's best moments
+AI handles the language, and ordinary tested code makes the decisions:
 
-## Sarvam products used
+- **No invented facts.** Each card needs a quote from what you said. If the quote isn't in the transcript, the card is dropped.
+- **Dates.** Code turns words like "Tuesday" into a date. If the day or the person is unclear, the app asks you.
+- **Next call.** This is your last call plus the gap you chose, moved to a day that suits you. If an event comes first, the call moves to the day after it.
+- **Sensitive moments.** They are never used for a playful nudge, and are left out of reasons to call by default.
 
-| Product | What it does here | Where |
-| --- | --- | --- |
-| **Saaras v4**, codemix mode | Turns mixed-language voice notes into text | [`sarvam.py`](backend/app/sarvam.py) |
-| **Saaras v4 Batch API**, two speakers | Transcribes uploaded call recordings and separates the speakers | [`sarvam.py`](backend/app/sarvam.py) |
-| **Sarvam 105B** | Finds the moments, words the cards and labels their type | [`notes.py`](backend/app/notes.py) |
-| **Bulbul v4 Flash** | Reads saved cards aloud | [`voice_api.py`](backend/app/voice_api.py) |
-| **Mayura v1** | Shows saved cards in everyday Hindi, Tamil and eight other Indian languages | [`voice_api.py`](backend/app/voice_api.py) |
+The rules are in [`rules.py`](backend/app/rules.py), and the card checks are in [`notes.py`](backend/app/notes.py).
 
-## AI for language, plain code for decisions
+### Sarvam products used
 
-Sarvam's models understand what you said. Ordinary, tested code does the rest:
+| Product | Job |
+| --- | --- |
+| **Saaras v4**, codemix mode | Turns mixed-language voice notes into text |
+| **Saaras v4 Batch API** | Transcribes uploaded calls and separates the two speakers |
+| **Sarvam 105B** | Finds the moments, words the cards and labels their type |
+| **Bulbul v4 Flash** | Reads cards aloud |
+| **Mayura v1** | Translates cards into 10 Indian languages |
 
-- **No invented facts.** Each card must come with a quote from what you said. If the quote isn't in the transcript, the card is dropped.
-- **Dates.** Code turns words like "Tuesday" into a date, or asks you.
-- **When to nudge.** The next nudge is your last call plus the gap you chose, moved to a day that suits you. A dated follow-up comes up the day after the event.
-- **No nagging.** The rules allow at most one nudge a day across the whole family.
-- **Care with hard news.** Illness, money trouble, fights and deaths are marked sensitive. They are never used for a playful nudge and are left out of nudges by default.
+### Privacy
 
-The rules are in [`rules.py`](backend/app/rules.py).
-
-## Privacy
-
-- The app never records calls.
-- It deletes audio right after transcription, even if a later step fails.
-- It never saves transcripts, translations or the audio of cards read aloud.
-- It saves nothing until you approve it.
+- The app never records calls. Before you upload a recording, you confirm that everyone on it agreed.
+- Audio is deleted right after transcription, even if a later step fails. Transcripts are not kept.
 - Each visitor has a private session and sees only their own family.
-- Sarvam processes your voice and text. Its API is called only from the backend, so the key never reaches the browser.
+- Sarvam processes your voice and text. Only the backend calls it, so your API key never reaches the browser.
 
-## Run it yourself
+## Set it up
 
-You need Python 3.12, Node.js and a [Sarvam API key](https://indus.sarvam.ai/key-management).
+You need:
 
-**1. Get the code**
+- [Python](https://www.python.org/downloads/) 3.12
+- [Node.js](https://nodejs.org/) 20 or newer
+- [Git](https://git-scm.com/downloads)
+- A [Sarvam API key](https://indus.sarvam.ai/key-management), for voice notes, call uploads, listening and translation
+
+Without a key you can still add people, type moments and use the calendar.
+
+### 1. Get the code
 
 ```bash
 git clone https://github.com/ManasaVysyaraju/YaadHai.git
 cd YaadHai
 ```
 
-Copy `.env.example` to `.env` and add your key:
+### 2. Add your API key
+
+Copy the example settings file:
+
+```bash
+copy .env.example .env       # Windows
+cp .env.example .env         # macOS or Linux
+```
+
+Open `.env` and paste your key:
 
 ```text
 SARVAM_API_KEY=your_key_here
 ```
 
-**2. Start the backend**
+Git ignores `.env`, so your key stays on your computer. You can leave the other two settings as they are:
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| `DATABASE_PATH` | Where the data is saved | `backend/yaadhai.db` |
+| `COOKIE_SECURE` | Set to `true` when the app is served over HTTPS | `false` |
+
+### 3. Start the backend
+
+**Windows (PowerShell)**
+
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+**macOS or Linux**
 
 ```bash
 cd backend
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-# source .venv/bin/activate     # macOS or Linux
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app --reload
 ```
 
-**3. Start the frontend**, in a second terminal
+Open http://127.0.0.1:8000/api/health. If you see `{"ok":true}`, the backend is running. The database is created for you.
+
+### 4. Start the frontend
+
+Leave the backend running. Open a **second terminal** in the `YaadHai` folder:
 
 ```bash
 cd frontend
@@ -120,14 +151,75 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Browsers allow the microphone only on `localhost` or over HTTPS.
+Open **http://localhost:5173**.
 
-**Run the tests** from `backend/`, with the virtual environment active. They don't need an API key.
+### Next time
+
+You only need the last command from steps 3 and 4, each in its own folder and terminal. Press `Ctrl+C` to stop either one.
+
+## Try it in two minutes
+
+1. Tap **Add your first person**. Add "Papa" with any made-up number, such as `+91 90000 00001`.
+2. Tap **Record a note** and say: *"Papa burnt the dosa again and blamed the pan. He has an eye check-up on Tuesday."*
+3. Keep the cards you like and save them.
+4. Go to **Home** and tap the hanging phone.
+5. Open **Calendar** to see the check-up, and the call to ask about it.
+
+No API key? Use **Or type a moment** in step 2.
+
+## Fix a problem
+
+| Problem | What to do |
+| --- | --- |
+| "Could not reach the server" or "error 500" on every screen | Check that the backend terminal is still running, then tap Retry. |
+| Voice notes, listening or translation fail | Check `SARVAM_API_KEY` in `.env`, then restart the backend. The check below shows which Sarvam call fails. |
+| The microphone doesn't work | Allow microphone access, and use `localhost` or HTTPS. Browsers block it on other addresses. |
+| The frontend can't find a package | Run `npm install` again in `frontend/`. |
+| Your people have disappeared | Data belongs to one browser's private session. Use the same browser, and always open `localhost`, not `127.0.0.1`. |
+
+To test your key with one call each to Bulbul, Saaras and Sarvam 105B, run this from `backend/`. It uses a few credits.
 
 ```bash
-pytest
+.venv\Scripts\python.exe scripts/sarvam_check.py    # Windows
+.venv/bin/python scripts/sarvam_check.py            # macOS or Linux
 ```
 
-## Built with
+## Run the tests
 
-React and Vite, FastAPI, SQLite, and Sarvam APIs for all the AI.
+From `backend/`. They don't need an API key.
+
+```bash
+.venv\Scripts\python.exe -m pytest    # Windows
+.venv/bin/python -m pytest            # macOS or Linux
+```
+
+## Where things are
+
+```text
+backend/
+  app/main.py        People, moments, calendar and nudge preview
+  app/rules.py       When to call and which moment to use
+  app/notes.py       Turns text into checked draft cards
+  app/notes_api.py   Voice notes, call uploads and saving approved cards
+  app/voice_api.py   Listen and translate
+  app/sarvam.py      Every call to Sarvam
+  tests/             Tests for the rules, dates, cards and API
+  scripts/           Small scripts that try the real Sarvam APIs
+frontend/
+  src/screens/       Home, Moments, Calendar, Person, Add person
+  src/capture/       Recorder, call upload and card review
+  src/HangingPhone.jsx
+```
+
+Built with React and Vite, FastAPI and SQLite.
+
+## What is built
+
+**Working now:** everything described above.
+
+**Coming next**
+
+- Nudges sent on Telegram
+- A call card with one follow-up, one happy memory and one easy question
+- "Did you talk?" after each call, to update the last call date
+- "Your 2026 with Papa", a card of the year's best moments
