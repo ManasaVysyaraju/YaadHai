@@ -249,3 +249,41 @@ def test_sensitive_moment_used_only_when_turned_on_and_never_playful():
     assert choice.moment_id == 12
     assert choice.tone == "gentle"
     assert choice.tone != "playful"
+
+
+# ---------- planned calls for the calendar ----------
+
+def checkup(**kw) -> Moment:
+    base = dict(id=10, person_id=2, type=rules.FOLLOW_UP, event_date=date(2026, 12, 29))
+    base.update(kw)
+    return Moment(**base)
+
+
+def test_planned_calls_without_follow_ups_is_the_next_nudge_day():
+    calls = rules.planned_calls(nani(), [], date(2026, 12, 28))
+    assert calls == [rules.PlannedCall(date(2027, 1, 3), False, ())]
+
+
+def test_planned_call_moves_up_for_a_checkup_and_says_what_to_ask():
+    calls = rules.planned_calls(nani(), [checkup()], date(2026, 12, 28))
+    assert calls == [rules.PlannedCall(date(2026, 12, 30), False, (10,))]
+
+
+def test_planned_calls_adds_a_call_after_a_later_event():
+    later = checkup(event_date=date(2027, 1, 10))
+    calls = rules.planned_calls(nani(), [later], date(2026, 12, 28))
+    assert [(c.date, c.moment_ids) for c in calls] == [
+        (date(2027, 1, 3), ()),
+        (date(2027, 1, 11), (10,)),
+    ]
+
+
+def test_overdue_call_is_planned_for_today_with_its_follow_up():
+    calls = rules.planned_calls(nani(), [checkup()], date(2027, 1, 5))
+    assert calls == [rules.PlannedCall(date(2027, 1, 5), True, (10,))]
+
+
+def test_planned_calls_leave_out_sensitive_moments_by_default():
+    hard = checkup(type=rules.SENSITIVE)
+    calls = rules.planned_calls(nani(), [hard], date(2026, 12, 28))
+    assert calls == [rules.PlannedCall(date(2027, 1, 3), False, ())]

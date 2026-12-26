@@ -143,6 +143,15 @@ def _moment_out(row: sqlite3.Row) -> dict:
     }
 
 
+def _person_ref(row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "relation": row["relation"],
+        "phone": row["phone"],
+    }
+
+
 def _owned_person(conn: sqlite3.Connection, user_id: int, person_id: int) -> sqlite3.Row:
     row = conn.execute(
         "SELECT * FROM people WHERE id = ? AND user_id = ?", (person_id, user_id)
@@ -249,6 +258,57 @@ def add_moment(
     return _moment_out(row)
 
 
+@app.get("/api/moments")
+def list_moments(
+    user_id: int = Depends(current_user_id),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    """Every saved moment across the visitor's people, newest first."""
+    people, moments, _nudges, _allow = _user_rows(conn, user_id)
+    by_id = {p["id"]: p for p in people}
+    return [
+        {**_moment_out(m), "person": _person_ref(by_id[m["person_id"]])} for m in reversed(moments)
+    ]
+
+
+@app.get("/api/calendar")
+def calendar(
+    today: Optional[date] = Query(default=None),
+    user_id: int = Depends(current_user_id),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    """Dated moments, and the days to call that follow from the nudge rules."""
+    day = _today(today)
+    people, moments, _nudges, allow = _user_rows(conn, user_id)
+    by_id = {p["id"]: p for p in people}
+    moment_by_id = {m["id"]: m for m in moments}
+    items = [
+        {
+            "kind": "event",
+            "date": m["event_date"],
+            "person": _person_ref(by_id[m["person_id"]]),
+            "moment": _moment_out(m),
+        }
+        for m in moments
+        if m["event_date"]
+    ]
+    rule_moments = [_to_rule_moment(m) for m in moments]
+    for p in people:
+        for call in rules.planned_calls(_to_rule_person(p), rule_moments, day, allow):
+            items.append(
+                {
+                    "kind": "call",
+                    "date": call.date.isoformat(),
+                    "person": _person_ref(p),
+                    "time": p["preferred_time"],
+                    "overdue": call.overdue,
+                    "ask_about": [_moment_out(moment_by_id[i]) for i in call.moment_ids],
+                }
+            )
+    items.sort(key=lambda i: (i["date"], i["kind"] == "call", i["person"]["id"]))
+    return items
+
+
 @app.get("/api/nudge/preview")
 def preview_nudge(
     date_: Optional[date] = Query(default=None, alias="date"),
@@ -275,7 +335,7 @@ def preview_nudge(
     return {
         "date": day.isoformat(),
         "nudge": {
-            "person": {"id": person["id"], "name": person["name"]},
+            "person": _person_ref(person),
             "moment": _moment_out(moment) if moment else None,
             "kind": choice.kind,
             "tone": choice.tone,

@@ -180,7 +180,7 @@ export default function ReviewCards({ drafts, transcript, people, onSaved, onCan
                   {!c.person_id && c.person_said && !knownNames.has(c.person_said.toLowerCase()) && (
                     <p className="hint ask-hint">
                       “{c.person_said}” isn't in your people yet. Pick someone, remove this card, or
-                      add {c.person_said} from the People screen and record again.
+                      add {c.person_said} from the Home screen and record again.
                     </p>
                   )}
                   {c.type === "sensitive" && (
@@ -195,7 +195,7 @@ export default function ReviewCards({ drafts, transcript, people, onSaved, onCan
 
       {error && <ErrorBox message={error} onRetry={saving ? null : save} retryLabel="Try again" />}
 
-      <div className="sticky-actions">
+      <div className="form-actions">
         <button
           type="button"
           className="btn primary block"

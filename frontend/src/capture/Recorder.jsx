@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { ErrorBox } from "../components.jsx";
+import { Icon } from "../icons.jsx";
 
 const MAX_SECONDS = 30;
 
@@ -124,7 +125,7 @@ export default function Recorder({ personId, name, onCards, onCancel }) {
             the check-up is on Tuesday.”
           </p>
           <button type="button" className="mic" onClick={start} aria-label="Start recording">
-            <span className="mic-icon" aria-hidden="true">🎙</span>
+            <Icon name="mic" size={44} />
           </button>
           <p className="center muted small">Tap to start</p>
         </>

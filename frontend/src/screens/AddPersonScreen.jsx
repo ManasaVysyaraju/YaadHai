@@ -59,12 +59,12 @@ export default function AddPersonScreen() {
   const gap = Number(form.call_gap_days);
 
   return (
-    <section>
+    <section className="narrow">
       <a href="#/" className="back">
         ← Back
       </a>
       <div className="add-head">
-        <Avatar name={form.name || "?"} size={56} />
+        <Avatar name={form.name || "?"} size={64} />
         <div>
           <h1>{form.name.trim() ? `Add ${form.name.trim()}` : "Add a person"}</h1>
           <p className="muted small">Someone you want to call more often.</p>
@@ -175,7 +175,7 @@ export default function AddPersonScreen() {
 
         {error && <ErrorBox message={error} onRetry={saving ? null : save} retryLabel="Try again" />}
 
-        <div className="sticky-actions">
+        <div className="form-actions">
           <button className="btn primary block" type="submit" disabled={saving}>
             {saving ? "Saving…" : "Save person"}
           </button>

@@ -1,5 +1,7 @@
 // Calls our own backend only. The session cookie is sent automatically.
 
+import { todayISO } from "./components.jsx";
+
 export class ApiError extends Error {}
 
 async function request(path, options = {}) {
@@ -54,8 +56,12 @@ function fieldLabel(err) {
 }
 
 export const api = {
-  listPeople: () => request("/api/people"),
-  getPerson: (id) => request(`/api/people/${id}`),
+  // "Today" is the visitor's own date, which can differ from the server's.
+  listPeople: () => request(`/api/people?today=${todayISO()}`),
+  getPerson: (id) => request(`/api/people/${id}?today=${todayISO()}`),
+  todaysNudge: () => request(`/api/nudge/preview?date=${todayISO()}`),
+  listMoments: () => request("/api/moments"),
+  calendar: () => request(`/api/calendar?today=${todayISO()}`),
   addPerson: (data) => request("/api/people", { method: "POST", body: JSON.stringify(data) }),
   addMoment: (personId, data) =>
     request(`/api/people/${personId}/moments`, { method: "POST", body: JSON.stringify(data) }),

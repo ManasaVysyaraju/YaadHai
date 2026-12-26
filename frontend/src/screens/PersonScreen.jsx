@@ -4,18 +4,18 @@ import {
   Avatar,
   ErrorBox,
   Loading,
-  MOMENT_TYPES,
   NudgePill,
   daysSummary,
   formatTime,
-  typeMeta,
+  telLink,
+  toneClass,
 } from "../components.jsx";
+import { Icon } from "../icons.jsx";
+import MomentForm from "../MomentForm.jsx";
 import Recorder from "../capture/Recorder.jsx";
 import CallUpload from "../capture/CallUpload.jsx";
 import ReviewCards from "../capture/ReviewCards.jsx";
 import MomentCard, { LanguagePicker, savedLanguage } from "./MomentCard.jsx";
-
-const EMPTY_MOMENT = { text: "", type: "funny", event_date: "" };
 
 export default function PersonScreen({ personId }) {
   const [person, setPerson] = useState(null);
@@ -70,37 +70,40 @@ export default function PersonScreen({ personId }) {
   const gap = person.call_gap_days;
 
   return (
-    <section>
+    <section className="narrow">
       <a href="#/" className="back">
-        ← People
+        ← Home
       </a>
 
-      <div className="profile">
-        <Avatar name={person.name} size={72} />
+      <div className={`profile ${toneClass(person)}`}>
+        <Avatar name={person.name} person={person} size={84} />
         <h1>{person.name}</h1>
-        {person.relation && <p className="muted">{person.relation}</p>}
+        {person.relation && person.relation !== person.name && <p className="muted">{person.relation}</p>}
         <div className="facts">
           <span>Every {gap === 1 ? "day" : `${gap} days`}</span>
           <span>{daysSummary(person.allowed_days)}</span>
           {person.preferred_time && <span>~{formatTime(person.preferred_time)}</span>}
         </div>
         <div className="next">
-          Next nudge <NudgePill date={person.next_nudge_date} />
+          <NudgePill date={person.next_nudge_date} />
         </div>
+        <a className="btn call-btn" href={telLink(person.phone)}>
+          <Icon name="phone" size={20} /> Call {person.name}
+        </a>
       </div>
 
       {mode === null && (
         <>
           <div className="capture-actions">
             <button type="button" className="action main-action" onClick={() => setMode("record")}>
-              <span className="action-icon" aria-hidden="true">🎙</span>
+              <span className="action-icon" aria-hidden="true"><Icon name="mic" /></span>
               <span>
                 <strong>Record a note</strong>
                 <small>30 seconds about your call</small>
               </span>
             </button>
             <button type="button" className="action" onClick={() => setMode("upload")}>
-              <span className="action-icon" aria-hidden="true">⬆</span>
+              <span className="action-icon" aria-hidden="true"><Icon name="upload" /></span>
               <span>
                 <strong>Upload a call</strong>
                 <small>A recording you made</small>
@@ -155,85 +158,5 @@ export default function PersonScreen({ personId }) {
         </ul>
       )}
     </section>
-  );
-}
-
-function MomentForm({ personId, name, onSaved }) {
-  const [form, setForm] = useState(EMPTY_MOMENT);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-
-  const save = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      await api.addMoment(personId, {
-        text: form.text,
-        type: form.type,
-        event_date: form.event_date || null,
-      });
-      setForm(EMPTY_MOMENT);
-      onSaved();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const onSubmit = (e) => {
-    e.preventDefault();
-    if (!form.text.trim()) {
-      setError("Write the moment first.");
-      return;
-    }
-    save();
-  };
-
-  return (
-    <form className="compose" onSubmit={onSubmit}>
-      <label className="compose-label" htmlFor="moment-text">
-        What happened with {name}?
-      </label>
-      <textarea
-        id="moment-text"
-        rows={3}
-        maxLength={500}
-        value={form.text}
-        onChange={(e) => setForm({ ...form, text: e.target.value })}
-        placeholder="Burnt the dosa again and blamed the pan…"
-      />
-      <div className="type-chips" role="radiogroup" aria-label="Type of moment">
-        {MOMENT_TYPES.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            role="radio"
-            aria-checked={form.type === t.value}
-            className={form.type === t.value ? `type-chip on ${t.value}` : "type-chip"}
-            onClick={() => setForm({ ...form, type: t.value })}
-            title={t.hint}
-          >
-            <span aria-hidden="true">{t.icon}</span> {t.label}
-          </button>
-        ))}
-      </div>
-      <p className="hint">{typeMeta(form.type).hint}{form.type === "sensitive" && ". Never used for a playful nudge"}.</p>
-      <div className="compose-foot">
-        <label className="date-field">
-          <span>Date, if any</span>
-          <input
-            type="date"
-            value={form.event_date}
-            onChange={(e) => setForm({ ...form, event_date: e.target.value })}
-          />
-        </label>
-        <button className="btn primary" type="submit" disabled={saving}>
-          {saving ? "Saving…" : "Save"}
-        </button>
-      </div>
-
-      {error && <ErrorBox message={error} onRetry={saving ? null : save} retryLabel="Try again" />}
-    </form>
   );
 }

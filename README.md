@@ -41,6 +41,9 @@ You keep, edit or remove each card. Only the ones you keep are saved.
 - Type a moment yourself
 - Review every card before it is saved; the app asks when a person or date is unclear
 - See the next nudge date for each person
+- Tap the hanging phone on the home screen for a reason to call, taken from your saved moments
+- See every moment in one place, by person or type
+- See check-ups, birthdays and good days to call on a calendar, and add a date
 - Listen to a saved card, or see it in 10 Indian languages: Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu
 
 **Coming next**

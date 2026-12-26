@@ -72,7 +72,9 @@ def database_path() -> str:
 
 
 def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(database_path())
+    # FastAPI may open, use and close one request's connection on different worker
+    # threads. That is safe here: a connection is never shared between requests.
+    conn = sqlite3.connect(database_path(), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn

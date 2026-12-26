@@ -3,6 +3,8 @@
 All names and phone numbers are invented.
 """
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -108,3 +110,54 @@ def test_session_cookie_is_http_only(client):
     cookie = r.headers["set-cookie"]
     assert "yh_session=" in cookie
     assert "HttpOnly" in cookie
+
+
+NANI = {**PAPA, "name": "Nani", "relation": "Grandmother", "phone": "+91 90000 00002",
+        "call_gap_days": 7, "allowed_days": [0, 1, 2, 3, 4, 5, 6], "last_call_date": "2026-12-27"}
+
+
+def test_calendar_shows_the_event_and_the_call_after_it(client):
+    pid = client.post("/api/people", json=NANI).json()["id"]
+    client.post(
+        f"/api/people/{pid}/moments",
+        json={"text": "Has an eye check-up", "type": "follow_up", "event_date": "2026-12-29"},
+    )
+    items = client.get("/api/calendar", params={"today": "2026-12-28"}).json()
+    assert [(i["kind"], i["date"]) for i in items] == [
+        ("event", "2026-12-29"),
+        ("call", "2026-12-30"),
+    ]
+    assert items[0]["moment"]["text"] == "Has an eye check-up"
+    assert items[1]["person"]["name"] == "Nani"
+    assert [m["text"] for m in items[1]["ask_about"]] == ["Has an eye check-up"]
+
+
+def test_all_moments_lists_every_person_newest_first(client):
+    papa_id = client.post("/api/people", json=PAPA).json()["id"]
+    nani_id = client.post("/api/people", json=NANI).json()["id"]
+    client.post(f"/api/people/{papa_id}/moments", json={"text": "Blamed the pan", "type": "funny"})
+    client.post(f"/api/people/{nani_id}/moments", json={"text": "Saved a laddoo", "type": "sweet"})
+    moments = client.get("/api/moments").json()
+    assert [(m["person"]["name"], m["text"]) for m in moments] == [
+        ("Nani", "Saved a laddoo"),
+        ("Papa", "Blamed the pan"),
+    ]
+
+
+def test_calendar_and_moments_are_private(app):
+    with TestClient(app) as a, TestClient(app) as b:
+        pid = a.post("/api/people", json=NANI).json()["id"]
+        a.post(
+            f"/api/people/{pid}/moments",
+            json={"text": "Has an eye check-up", "type": "follow_up", "event_date": "2026-12-29"},
+        )
+        assert b.get("/api/moments").json() == []
+        assert b.get("/api/calendar").json() == []
+
+
+def test_requests_at_the_same_time_all_work(client):
+    client.post("/api/people", json=NANI)
+    paths = ["/api/people", "/api/moments", "/api/calendar"] * 20
+    with ThreadPoolExecutor(8) as pool:
+        codes = list(pool.map(lambda path: client.get(path).status_code, paths))
+    assert codes == [200] * len(paths)

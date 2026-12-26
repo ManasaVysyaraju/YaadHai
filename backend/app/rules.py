@@ -151,6 +151,32 @@ def person_due_date(
     return due
 
 
+@dataclass(frozen=True)
+class PlannedCall:
+    date: date
+    overdue: bool  # True when the person was due before today
+    moment_ids: tuple[int, ...]  # dated follow-ups to ask about on this call
+
+
+def planned_calls(
+    person: Person, moments: Iterable[Moment], today: date, allow_sensitive: bool = False
+) -> list[PlannedCall]:
+    """The person's next call, then a call after each later dated follow-up.
+
+    An overdue call is planned for today. Follow-ups already due by the next
+    call are asked about on that call.
+    """
+    due = person_due_date(person, moments, today, allow_sensitive)
+    first = max(due, today)
+    asks: dict[date, list[int]] = {first: []}
+    for day, moment in _dated_follow_ups(person, moments, allow_sensitive):
+        asks.setdefault(max(day, first), []).append(moment.id)
+    return [
+        PlannedCall(date=day, overdue=day == first and due < today, moment_ids=tuple(ids))
+        for day, ids in sorted(asks.items())
+    ]
+
+
 def _tone(moment_type: Optional[str]) -> str:
     if moment_type == FUNNY:
         return "playful"

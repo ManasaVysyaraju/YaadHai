@@ -29,35 +29,47 @@ export function Loading({ text = "Loading…" }) {
   );
 }
 
-// Warm palette; each person keeps the same color based on their name.
-const AVATAR_COLORS = [
-  ["#f6d7c3", "#8a3b16"],
-  ["#d9ead3", "#2f5d27"],
-  ["#dbe4f7", "#27457f"],
-  ["#f7dde6", "#8a2350"],
-  ["#efe2c6", "#6e5112"],
-  ["#e3dcf3", "#4d3a85"],
-];
+// Each person keeps one bright color everywhere: card, avatar and calendar.
+const TONES = 6;
 
-export function Avatar({ name, size = 48 }) {
+export function toneClass(person) {
+  return `tone-${(person?.id ?? 0) % TONES}`;
+}
+
+// A flower-like badge, similar to a rangoli petal ring.
+const PETALS = (() => {
+  const points = [];
+  for (let i = 0; i <= 120; i++) {
+    const t = (i / 120) * Math.PI * 2;
+    const r = 46 + 3.6 * Math.cos(t * 10);
+    points.push(`${(50 + r * Math.cos(t)).toFixed(1)} ${(50 + r * Math.sin(t)).toFixed(1)}`);
+  }
+  return `M${points.join("L")}Z`;
+})();
+
+export function Avatar({ name, person, size = 48 }) {
   const initials = name
     .trim()
     .split(/\s+/)
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() ?? "")
     .join("");
-  let hash = 0;
-  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  const [bg, fg] = AVATAR_COLORS[hash % AVATAR_COLORS.length];
   return (
     <span
-      className="avatar"
+      className={`avatar ${toneClass(person)}`}
       aria-hidden="true"
-      style={{ background: bg, color: fg, width: size, height: size, fontSize: size * 0.4 }}
+      style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
-      {initials || "?"}
+      <svg viewBox="0 0 100 100">
+        <path d={PETALS} />
+      </svg>
+      <span>{initials || "?"}</span>
     </span>
   );
+}
+
+export function telLink(phone) {
+  return `tel:${phone.replace(/[^+\d]/g, "")}`;
 }
 
 export const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -73,7 +85,16 @@ export function typeMeta(value) {
   return MOMENT_TYPES.find((t) => t.value === value) ?? { label: value, icon: "•" };
 }
 
-function parseISO(iso) {
+export function toISO(day) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+
+export function todayISO() {
+  return toISO(new Date());
+}
+
+export function parseISO(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
 }
@@ -87,18 +108,20 @@ export function formatDate(iso) {
   });
 }
 
-/** "Today", "Tomorrow", "In 3 days", "Overdue" for the next nudge date. */
+export function daysFromToday(iso) {
+  return Math.round((parseISO(iso) - parseISO(todayISO())) / 86400000);
+}
+
+/** "Call today", "Call tomorrow", "Call in 3 days" for the next nudge date. */
 export function NudgePill({ date }) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const days = Math.round((parseISO(date) - today) / 86400000);
+  const days = daysFromToday(date);
   let label;
   let tone;
-  if (days < 0) [label, tone] = ["Overdue", "due"];
-  else if (days === 0) [label, tone] = ["Today", "due"];
-  else if (days === 1) [label, tone] = ["Tomorrow", "soon"];
-  else if (days <= 6) [label, tone] = [`In ${days} days`, "later"];
-  else [label, tone] = [formatDate(date), "later"];
+  if (days < 0) [label, tone] = ["Time to call", "due"];
+  else if (days === 0) [label, tone] = ["Call today", "due"];
+  else if (days === 1) [label, tone] = ["Call tomorrow", "soon"];
+  else if (days <= 6) [label, tone] = [`Call in ${days} days`, "later"];
+  else [label, tone] = [`Call ${formatDate(date)}`, "later"];
   return (
     <span className={`pill ${tone}`} title={`Next nudge: ${formatDate(date)}`}>
       {label}

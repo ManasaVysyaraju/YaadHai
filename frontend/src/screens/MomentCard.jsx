@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
-import { ErrorBox, formatDate, typeMeta } from "../components.jsx";
+import { Avatar, ErrorBox, formatDate, typeMeta } from "../components.jsx";
 
 const STORAGE_KEY = "yh-card-language";
 const LANGUAGES = [
@@ -53,7 +53,7 @@ export function LanguagePicker({ value, onChange }) {
 let playing = null;
 
 /** A saved moment that can be heard, or shown in the chosen language. */
-export default function MomentCard({ moment, language }) {
+export default function MomentCard({ moment, language, person }) {
   const [translated, setTranslated] = useState(null);
   const [showTranslated, setShowTranslated] = useState(false);
   const [busy, setBusy] = useState(null); // null | "translate" | "speak"
@@ -150,6 +150,11 @@ export default function MomentCard({ moment, language }) {
         {showTranslated ? translated : moment.text}
       </p>
       <div className="moment-actions">
+        {person && (
+          <a className="moment-person" href={`#/person/${person.id}`}>
+            <Avatar name={person.name} person={person} size={30} /> {person.name}
+          </a>
+        )}
         <button
           type="button"
           className="link-btn"
