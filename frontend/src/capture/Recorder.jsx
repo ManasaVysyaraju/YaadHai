@@ -5,7 +5,7 @@ import { Icon } from "../icons.jsx";
 
 const MAX_SECONDS = 30;
 
-function pickMimeType() {
+export function pickMimeType() {
   if (typeof MediaRecorder === "undefined") return null;
   for (const type of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]) {
     if (MediaRecorder.isTypeSupported?.(type)) return type;

@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import HomeScreen from "./screens/HomeScreen.jsx";
 import MomentsScreen from "./screens/MomentsScreen.jsx";
 import CalendarScreen from "./screens/CalendarScreen.jsx";
+import ChatScreen from "./screens/ChatScreen.jsx";
 import AddPersonScreen from "./screens/AddPersonScreen.jsx";
 import PersonScreen from "./screens/PersonScreen.jsx";
 import { Icon } from "./icons.jsx";
@@ -28,6 +29,23 @@ const TABS = [
 
 export default function App() {
   const route = useRoute();
+  const [asking, setAsking] = useState(false);
+  const [asked, setAsked] = useState(false); // once opened, the chat stays so nothing typed is lost
+  const [saves, setSaves] = useState(0); // cards saved in the chat: reload the screen behind it
+  const askRef = useRef(null);
+
+  const openChat = () => {
+    setAsked(true);
+    setAsking(true);
+  };
+  const closeChat = () => {
+    setAsking(false);
+    askRef.current?.focus();
+  };
+
+  // A link in the chat opens its screen, so step out of the way.
+  useEffect(() => setAsking(false), [route]);
+
   const personMatch = route.match(/^\/person\/(\d+)$/);
 
   let screen;
@@ -41,7 +59,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <main key={route} className="screen">
+      <main key={`${route}-${saves}`} className="screen">
         {screen}
       </main>
       <nav className="tabs" aria-label="Main">
@@ -55,6 +73,10 @@ export default function App() {
           </a>
         ))}
       </nav>
+      <button ref={askRef} type="button" className="ask-fab" onClick={openChat} aria-label="Ask Yaad Hai?" aria-expanded={asking}>
+        <Icon name="chat" size={28} />
+      </button>
+      {asked && <ChatScreen open={asking} onClose={closeChat} onSaved={() => setSaves((n) => n + 1)} />}
     </div>
   );
 }

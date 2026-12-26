@@ -6,6 +6,7 @@ Sarvam 105B only finds the moments. Plain code then:
   - matches the person to a saved person (or asks the user),
   - turns the date words into a date (or asks the user),
   - marks clearly sad or worrying moments as sensitive.
+Sarvam Prism then checks each card again, and can only make a card sensitive.
 Nothing here is saved; the user approves each card first.
 """
 
@@ -26,6 +27,7 @@ from .matching import match_person, spoken_forms
 
 MAX_CARDS = 8
 MIN_QUOTE_MATCH = 0.8
+SENSITIVE_CHANCE = 0.5  # low on purpose: a joke about a sad moment is the worse mistake
 
 SYSTEM_PROMPT = """You find small family moments in what a user said about their family, \
 usually after a phone call home. The text can mix Hindi, English and other Indian languages.
@@ -155,6 +157,26 @@ def looks_sensitive(*texts: str) -> bool:
     return any(re.search(p, joined) for p in SENSITIVE_WORDS)
 
 
+def mark_sensitive(cards: list[dict], decide: Optional[Callable] = None) -> None:
+    """Second opinion from Sarvam Prism. It never turns a sensitive card into another type."""
+    decide = decide or sarvam.decide
+    check = {f"m{i}": c["text"] for i, c in enumerate(cards) if c["type"] != "sensitive"}
+    if not check:
+        return
+    questions = {
+        key: f'Is moment {key} ("{text}") sad or worrying, such as illness, injury, money trouble, '
+        "job loss, a fight, a break-up or a death? A routine check-up is not."
+        for key, text in check.items()
+    }
+    try:
+        chances = decide({"moments": check}, questions)
+    except sarvam.SarvamError:
+        return  # the AI's label and the word list still apply, and the user reviews every card
+    for i, card in enumerate(cards):
+        if chances.get(f"m{i}", 0) >= SENSITIVE_CHANCE:
+            card["type"] = "sensitive"
+
+
 def _parse(raw: str) -> _Extraction:
     text = raw.strip()
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
@@ -236,4 +258,5 @@ def find_moments(
         )
         if len(cards) >= MAX_CARDS:
             break
+    mark_sensitive(cards)
     return cards

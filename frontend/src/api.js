@@ -48,6 +48,7 @@ const LABELS = {
   event_date: "event date",
   person_id: "who it is about",
   cards: "the cards",
+  messages: "your message",
 };
 
 function fieldLabel(err) {
@@ -92,6 +93,18 @@ export const api = {
   // A saved card read aloud. Returns { text, audio } where audio is base64 MP3.
   speakMoment: (id, language) =>
     request(`/api/moments/${id}/speech`, { method: "POST", body: JSON.stringify({ language }) }),
+
+  // Ask about saved moments. Returns { reply, moments, people, cards }; cards are unsaved drafts.
+  chat: (messages) =>
+    request("/api/chat", { method: "POST", body: JSON.stringify({ messages, today: todayISO() }) }),
+
+  // A spoken message as clean text. Returns { text }.
+  dictate: (blob) => {
+    const form = new FormData();
+    form.append("audio", blob, "question");
+    return request("/api/chat/dictate", { method: "POST", body: form });
+  },
+  speakReply: (text) => request("/api/chat/speech", { method: "POST", body: JSON.stringify({ text }) }),
 
   // Save only the cards the user kept.
   approveCards: (cards) =>

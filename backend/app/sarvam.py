@@ -6,6 +6,10 @@ Docs checked Dec 25, 2026:
   Chat completions:       https://docs.sarvam.ai/api-reference/chat/chat-completions-v1
   Text to speech:         https://docs.sarvam.ai/api-reference/text-to-speech/convert
   Translation:            https://docs.sarvam.ai/api-reference/text/translate-text
+
+Docs checked Dec 26, 2026:
+  Dictate (clip):         https://docs.sarvam.ai/api-reference/dictate/clip
+  Decisions (Prism):      https://docs.sarvam.ai/api-reference/decisions/systemone
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ CHAT_MODEL = "sarvam-105b"
 SPEECH_MODEL = "bulbul:v4-flash"
 SPEECH_VOICE = "shubh_enhi_ads"
 TRANSLATE_MODEL = "mayura:v1"
+DECISION_MODEL = "sarvam-prism"
 CALL_TIMEOUT_SECONDS = 15 * 60
 
 
@@ -124,6 +129,55 @@ def transcribe_call(path: str, keyterms: Sequence[str] = ()) -> str:
         shutil.rmtree(out_dir, ignore_errors=True)
 
 
+def dictate(path: str, content_type: str, words: Sequence[str] = ()) -> str:
+    """A spoken question (up to 30 seconds) as clean text, without the "umm"s and restarts."""
+    data = {"mode": "codemix"}
+    if words:
+        data["vocabulary"] = json.dumps([{"word": w} for w in words])
+    try:
+        with open(path, "rb") as f:
+            res = httpx.post(
+                f"{BASE}/v2/dictate",
+                headers={"api-subscription-key": _key()},
+                files={"file": (Path(path).name, f, content_type)},
+                data=data,
+                timeout=60,
+            )
+    except httpx.HTTPError:
+        raise SarvamError("Could not reach Sarvam to turn your question into text. Please try again.")
+    if res.status_code != 200:
+        raise _http_error(res, "your question")
+    try:
+        body = res.json()
+        return (body.get("text") or body.get("transcript") or "").strip()
+    except (AttributeError, ValueError):
+        raise SarvamError("Sarvam sent an answer the app could not read. Please try again.")
+
+
+def decide(state, questions: dict[str, str]) -> dict[str, float]:
+    """Ask Sarvam Prism yes/no questions about `state`. Returns the chance of "yes" for each."""
+    try:
+        res = httpx.post(
+            f"{BASE}/v2/systemone",
+            headers={"api-subscription-key": _key()},
+            json={
+                "model": DECISION_MODEL,
+                "state": state,
+                "questions": {k: {"type": "noul", "instructions": q} for k, q in questions.items()},
+            },
+            timeout=15,
+        )
+    except httpx.HTTPError:
+        raise SarvamError("Could not reach Sarvam to check this. Please try again.")
+    if res.status_code != 200:
+        raise _http_error(res, "checking this")
+    try:
+        answers = res.json()["answers"]
+        return {k: float(answers[k]["noul"]) for k in questions}
+    except (KeyError, TypeError, ValueError):
+        raise SarvamError("Sarvam sent an answer the app could not read. Please try again.")
+
+
 def _call_text(result: dict) -> str:
     entries = (result.get("diarized_transcript") or {}).get("entries") or []
     if entries:
@@ -141,7 +195,9 @@ def _call_text(result: dict) -> str:
     return (result.get("transcript") or "").strip()
 
 
-def chat(messages: list[dict], max_tokens: int = 1500) -> str:
+def chat(
+    messages: list[dict], max_tokens: int = 1500, what: str = "finding the moments"
+) -> str:
     """One Sarvam 105B reply. Reasoning is off so the whole budget goes to the answer."""
     try:
         res = httpx.post(
@@ -157,9 +213,9 @@ def chat(messages: list[dict], max_tokens: int = 1500) -> str:
             timeout=90,
         )
     except httpx.HTTPError:
-        raise SarvamError("Could not reach Sarvam to find the moments. Please try again.")
+        raise SarvamError(f"Could not reach Sarvam for {what}. Please try again.")
     if res.status_code != 200:
-        raise _http_error(res, "finding the moments")
+        raise _http_error(res, what)
     try:
         return res.json()["choices"][0]["message"].get("content") or ""
     except (KeyError, IndexError, ValueError):

@@ -12,7 +12,7 @@ Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackath
 
 1. **Add a person.** Enter their name and phone number, how often you want to call, and which days suit you.
 2. **Say what happened.** After a call, talk for up to 30 seconds in any mix of languages. You can also type a moment, or upload a call recording you made.
-3. **Check the cards.** The app turns what you said into short cards. You keep, edit or remove each one, and only the ones you keep are saved.
+3. **Check the cards.** The app picks out the moments and puts each on a card, in the words that were said. You keep, edit or remove each one, and only the ones you keep are saved.
 4. **See when to call, and why.** The home screen shows a reason to call, and the calendar shows check-ups, birthdays and good days to call.
 
 For example, you say:
@@ -23,8 +23,8 @@ You get cards like these:
 
 | Card | About | Type | What it does |
 | --- | --- | --- | --- |
-| Burnt the dosa again and blamed the pan | Papa | 😄 Funny | Gives you a light way to start the next call |
-| Has an eye check-up on Tuesday | Nani | 📅 Follow-up | Goes on the calendar, with a call to ask about it the day after |
+| Papa ne phir se dosa jala diya and he blamed the pan. | Papa | 😄 Funny | Gives you a light way to start the next call |
+| Nani ka eye check-up Tuesday ko hai. | Nani | 📅 Follow-up | Goes on the calendar, with a call to ask about it the day after |
 
 There are two more types: 💛 Sweet, and 🤍 Sensitive for illness, money trouble or loss.
 
@@ -38,6 +38,7 @@ There are two more types: 💛 Sweet, and 🤍 Sensitive for illness, money trou
 | **Person** | Record a note, upload a call or type a moment, and see everything saved about them. |
 | **Moments** | See every card, filtered by person or type. Listen to a card, or read it in 10 Indian languages. |
 | **Calendar** | See what is coming up and when to call. Add a date yourself. |
+| **Ask** (floating button on every screen) | Chat about your saved moments by typing or speaking: "Who should I call today?" Tell it something new and it makes a card for you to check. |
 
 ### From your voice to a card
 
@@ -47,7 +48,7 @@ flowchart TD
     B[Call recording] -->|Saaras v4 Batch| T
     T -->|Sarvam 105B| D[Draft cards]
     D --> C[Plain code checks the quote, person and date]
-    C --> R{You review each card}
+    C -->|Sarvam Prism checks for sad moments| R{You review each card}
     R -->|Keep| S[(Saved in SQLite)]
     R -->|Remove| X[Not saved]
     S --> H[Home, Moments and Calendar]
@@ -58,7 +59,8 @@ AI handles the language, and ordinary tested code makes the decisions:
 - **No invented facts.** Each card needs a quote from what you said. If the quote isn't in the transcript, the card is dropped.
 - **Dates.** Code turns words like "Tuesday" into a date. If the day or the person is unclear, the app asks you.
 - **Next call.** This is your last call plus the gap you chose, moved to a day that suits you. If an event comes first, the call moves to the day after it.
-- **Sensitive moments.** They are never used for a playful nudge, and are left out of reasons to call by default.
+- **Chat answers.** Code works out the dates and today's pick, and Sarvam 105B puts them into words. Sarvam Prism then checks the answer against your saved moments. If it looks made up, the app tries once more, then says it isn't sure. If Prism can't be reached, the answer is shown without this check.
+- **Sensitive moments.** The AI's label, a word list and Sarvam Prism each look for them, and any one is enough. They are kept out of the chat and are never used for a playful nudge, and are left out of reasons to call by default.
 
 The rules are in [`rules.py`](backend/app/rules.py), and the card checks are in [`notes.py`](backend/app/notes.py).
 
@@ -68,14 +70,17 @@ The rules are in [`rules.py`](backend/app/rules.py), and the card checks are in 
 | --- | --- |
 | **Saaras v4**, codemix mode | Turns mixed-language voice notes into text |
 | **Saaras v4 Batch API** | Transcribes uploaded calls and separates the two speakers |
-| **Sarvam 105B** | Finds the moments, words the cards and labels their type |
-| **Bulbul v4 Flash** | Reads cards aloud |
+| **Sarvam 105B** | Finds the moments, labels their type, and answers in the chat |
+| **Bulbul v4 Flash** | Reads cards and chat answers aloud |
 | **Mayura v1** | Translates cards into 10 Indian languages |
+| **Dictate** | Turns a spoken chat message into clean text, without the "umm"s |
+| **Sarvam Prism** | Catches sad moments, checks chat answers for made-up details, and tells English from Hinglish |
 
 ### Privacy
 
 - The app never records calls. Before you upload a recording, you confirm that everyone on it agreed.
 - Audio is deleted right after transcription, even if a later step fails. Transcripts are not kept.
+- Chats are not saved, and phone numbers are never sent to Sarvam.
 - Each visitor has a private session and sees only their own family.
 - Sarvam processes your voice and text. Only the backend calls it, so your API key never reaches the browser.
 
@@ -202,11 +207,12 @@ backend/
   app/notes.py       Turns text into checked draft cards
   app/notes_api.py   Voice notes, call uploads and saving approved cards
   app/voice_api.py   Listen and translate
+  app/chat_api.py    The Ask chat
   app/sarvam.py      Every call to Sarvam
   tests/             Tests for the rules, dates, cards and API
   scripts/           Small scripts that try the real Sarvam APIs
 frontend/
-  src/screens/       Home, Moments, Calendar, Person, Add person
+  src/screens/       Home, Moments, Calendar, Ask, Person, Add person
   src/capture/       Recorder, call upload and card review
   src/HangingPhone.jsx
 ```

@@ -66,7 +66,7 @@ body {
   grid-template-columns: minmax(18px, 1fr) minmax(0, 1040px) minmax(18px, 1fr);
   align-content: start;
   min-height: 100vh;
-  padding: 18px 0 calc(112px + env(safe-area-inset-bottom));
+  padding: 18px 0 calc(170px + env(safe-area-inset-bottom));
 }
 
 .screen > * {
@@ -1195,6 +1195,7 @@ select:focus {
 }
 
 .moment-text {
+  white-space: pre-line; /* call dialogue keeps one line per speaker */
   margin: 8px 0 12px;
   font-family: var(--sans);
   font-size: 1.22rem;
@@ -1428,7 +1429,7 @@ li.privacy {
 
 @media (min-width: 860px) {
   .screen {
-    padding: 86px 0 60px;
+    padding: 86px 0 110px;
   }
   .hero {
     margin-top: -86px;
@@ -1698,6 +1699,158 @@ li.privacy {
 
 .draft .hint.ask-hint {
   color: var(--amber);
+}
+
+/* ---------- ask ---------- */
+
+.chat-start .type-chips {
+  margin-top: 14px;
+}
+
+.chat-log {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bubble {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bubble > p:first-child {
+  width: fit-content;
+  max-width: 88%;
+  margin: 0;
+  padding: 10px 14px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.bubble.user > p:first-child {
+  margin-left: auto;
+  border-color: var(--amber);
+  background: var(--amber);
+  color: var(--dark);
+}
+
+.bubble-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 8px;
+}
+
+.sources {
+  margin: 8px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 3px solid var(--line);
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.sources a {
+  display: block;
+  padding: 4px 0;
+}
+
+.bubble .review {
+  margin-top: 18px;
+}
+
+.chat-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 2px solid var(--line);
+}
+
+.ask-fab {
+  position: fixed;
+  z-index: 11;
+  right: 18px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 3px 3px 0 var(--dark);
+  color: var(--dark);
+  cursor: pointer;
+}
+
+.ask-fab:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--dark);
+}
+
+/* Full screen on phones, a floating window on computers. */
+.ask-panel {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.ask-panel[hidden] {
+  display: none;
+}
+
+.ask-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 2px solid var(--line);
+  background: #1b1c4b;
+}
+
+.ask-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 860px) {
+  .ask-fab {
+    right: 28px;
+    bottom: 28px;
+  }
+  .ask-panel {
+    inset: auto 28px 28px auto;
+    width: 420px;
+    height: min(680px, calc(100vh - 116px));
+    overflow: hidden;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+}
+
+.chat-box input {
+  flex: 1;
+}
+
+.dictate {
+  flex: none;
+}
+
+.dictate.on {
+  background: var(--orange);
 }
 
 @media (max-width: 360px) {

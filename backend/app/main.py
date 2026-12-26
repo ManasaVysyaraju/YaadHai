@@ -5,14 +5,18 @@ from __future__ import annotations
 import sqlite3
 from contextlib import asynccontextmanager
 from datetime import date
+from pathlib import Path
 from typing import Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from . import rules
+from .chat_api import router as chat_router
 from .db import get_db, init_db
 from .notes_api import router as notes_router
+from .rows import _days, _moment_out, _person_ref, _to_rule_moment, _to_rule_person, _user_rows
 from .sessions import current_user_id
 from .voice_api import router as voice_router
 
@@ -26,6 +30,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Yaad Hai?", lifespan=lifespan)
 app.include_router(notes_router)
 app.include_router(voice_router)
+app.include_router(chat_router)
 
 
 # ---------- models ----------
@@ -68,55 +73,6 @@ class MomentIn(BaseModel):
 
 # ---------- helpers ----------
 
-def _d(value: Optional[str]) -> Optional[date]:
-    return date.fromisoformat(value) if value else None
-
-
-def _days(value: str) -> list[int]:
-    return [int(x) for x in value.split(",") if x != ""]
-
-
-def _to_rule_person(row: sqlite3.Row) -> rules.Person:
-    return rules.Person(
-        id=row["id"],
-        name=row["name"],
-        call_gap_days=row["call_gap_days"],
-        allowed_days=frozenset(_days(row["allowed_days"])),
-        last_call=_d(row["last_call_date"]),
-        snoozed_until=_d(row["snoozed_until"]),
-    )
-
-
-def _to_rule_moment(row: sqlite3.Row) -> rules.Moment:
-    return rules.Moment(
-        id=row["id"],
-        person_id=row["person_id"],
-        type=row["type"],
-        event_date=_d(row["event_date"]),
-        last_used=_d(row["last_used"]),
-    )
-
-
-def _user_rows(conn: sqlite3.Connection, user_id: int):
-    people = conn.execute(
-        "SELECT * FROM people WHERE user_id = ? ORDER BY id", (user_id,)
-    ).fetchall()
-    moments = conn.execute(
-        """SELECT m.* FROM moments m JOIN people p ON p.id = m.person_id
-           WHERE p.user_id = ? AND m.approved = 1 ORDER BY m.id""",
-        (user_id,),
-    ).fetchall()
-    nudges = conn.execute(
-        """SELECT n.* FROM nudges n JOIN people p ON p.id = n.person_id
-           WHERE p.user_id = ? ORDER BY n.id""",
-        (user_id,),
-    ).fetchall()
-    allow = conn.execute(
-        "SELECT allow_sensitive FROM users WHERE id = ?", (user_id,)
-    ).fetchone()["allow_sensitive"]
-    return people, moments, nudges, bool(allow)
-
-
 def _person_out(row: sqlite3.Row, moments: list[rules.Moment], today: date, allow: bool) -> dict:
     return {
         "id": row["id"],
@@ -130,25 +86,6 @@ def _person_out(row: sqlite3.Row, moments: list[rules.Moment], today: date, allo
         "next_nudge_date": rules.person_due_date(
             _to_rule_person(row), moments, today, allow
         ).isoformat(),
-    }
-
-
-def _moment_out(row: sqlite3.Row) -> dict:
-    return {
-        "id": row["id"],
-        "text": row["text"],
-        "type": row["type"],
-        "event_date": row["event_date"],
-        "last_used": row["last_used"],
-    }
-
-
-def _person_ref(row: sqlite3.Row) -> dict:
-    return {
-        "id": row["id"],
-        "name": row["name"],
-        "relation": row["relation"],
-        "phone": row["phone"],
     }
 
 
@@ -343,3 +280,11 @@ def preview_nudge(
             "offer_longer_gap": choice.offer_longer_gap,
         },
     }
+
+
+# ---------- built frontend ----------
+
+# In production one service serves both. Keep this last so it never hides an /api route.
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if FRONTEND_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
