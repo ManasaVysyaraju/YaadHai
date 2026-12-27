@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS people (
     allowed_days   TEXT NOT NULL,          -- weekdays, e.g. "0,1,2,4,5" (0 = Monday)
     preferred_time TEXT,                   -- "HH:MM"
     last_call_date TEXT,                   -- ISO date
-    snoozed_until  TEXT                    -- ISO date, set by "Not today"
+    snoozed_until  TEXT,                   -- ISO date, set by "Not today"
+    sample         INTEGER NOT NULL DEFAULT 0  -- 1 for the invented sample family
 );
 
 CREATE TABLE IF NOT EXISTS records (
@@ -95,6 +96,8 @@ def init_db() -> None:
         # Databases made before records existed: add the column and keep every moment.
         if "record_id" not in {c["name"] for c in conn.execute("PRAGMA table_info(moments)")}:
             conn.execute("ALTER TABLE moments ADD COLUMN record_id INTEGER REFERENCES records(id) ON DELETE SET NULL")
+        if "sample" not in {c["name"] for c in conn.execute("PRAGMA table_info(people)")}:
+            conn.execute("ALTER TABLE people ADD COLUMN sample INTEGER NOT NULL DEFAULT 0")
 
 
 def get_db() -> Iterator[sqlite3.Connection]:

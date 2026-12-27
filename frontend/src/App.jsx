@@ -5,9 +5,12 @@ import CalendarScreen from "./screens/CalendarScreen.jsx";
 import ChatScreen from "./screens/ChatScreen.jsx";
 import AddPersonScreen from "./screens/AddPersonScreen.jsx";
 import PersonScreen from "./screens/PersonScreen.jsx";
+import CallCardScreen from "./screens/CallCardScreen.jsx";
+import SampleCallScreen from "./screens/SampleCallScreen.jsx";
+import DidYouTalk from "./calling.jsx";
 import { Icon } from "./icons.jsx";
 
-// Tiny hash router: #/  #/moments  #/calendar  #/add  #/person/3
+// Tiny hash router: #/  #/moments  #/calendar  #/add  #/person/3  #/person/3/note  #/call/3  #/sample
 function useRoute() {
   const [hash, setHash] = useState(window.location.hash || "#/");
   useEffect(() => {
@@ -46,12 +49,15 @@ export default function App() {
   // A link in the chat opens its screen, so step out of the way.
   useEffect(() => setAsking(false), [route]);
 
-  const personMatch = route.match(/^\/person\/(\d+)$/);
+  const personMatch = route.match(/^\/person\/(\d+)(\/note)?$/);
+  const callMatch = route.match(/^\/call\/(\d+)$/);
 
   let screen;
   let tab = "/";
   if (route === "/add") screen = <AddPersonScreen />;
-  else if (personMatch) screen = <PersonScreen personId={Number(personMatch[1])} />;
+  else if (route === "/sample") screen = <SampleCallScreen />;
+  else if (personMatch) screen = <PersonScreen personId={Number(personMatch[1])} recordNow={Boolean(personMatch[2])} />;
+  else if (callMatch) screen = <CallCardScreen personId={Number(callMatch[1])} />;
   else if (route === "/moments" || route === "/calendar") {
     screen = route === "/moments" ? <MomentsScreen /> : <CalendarScreen />;
     tab = route;
@@ -62,6 +68,7 @@ export default function App() {
       <main key={`${route}-${saves}`} className="screen">
         {screen}
       </main>
+      <DidYouTalk />
       <nav className="tabs" aria-label="Main">
         <a className="brand" href="#/">
           Yaad Hai?

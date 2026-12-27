@@ -250,8 +250,8 @@ def translate(text: str, language: str) -> str:
     return translated
 
 
-def speak(text: str, language: str) -> bytes:
-    """Read a short text aloud with Bulbul v4 Flash. Returns MP3 bytes; stores nothing."""
+def speak(text: str, language: str, voice: str = SPEECH_VOICE, codec: str = "mp3") -> bytes:
+    """Read a short text aloud with Bulbul v4 Flash. Returns the audio bytes; stores nothing."""
     try:
         res = httpx.post(
             f"{BASE}/text-to-speech",
@@ -260,8 +260,8 @@ def speak(text: str, language: str) -> bytes:
                 "text": text,
                 "language_code": language,
                 "model": SPEECH_MODEL,
-                "speaker": SPEECH_VOICE,
-                "output_audio_codec": "mp3",
+                "speaker": voice,
+                "output_audio_codec": codec,
             },
             timeout=60,
         )

@@ -9,12 +9,12 @@ import {
   formatDate,
   formatTime,
   parseISO,
-  telLink,
   toISO,
   todayISO,
   toneClass,
   typeMeta,
 } from "../components.jsx";
+import { CallLink, useCallSaved } from "../calling.jsx";
 import { Icon } from "../icons.jsx";
 import MomentForm from "../MomentForm.jsx";
 
@@ -70,6 +70,7 @@ export default function CalendarScreen() {
   useEffect(() => {
     load();
   }, [load]);
+  useCallSaved(load);
 
   if (error) return <ErrorBox message={error} onRetry={load} />;
   if (!data) return <Loading />;
@@ -231,9 +232,9 @@ function TimelineItem({ item }) {
         )}
       </div>
       {isCall && (
-        <a className="round-call" href={telLink(person.phone)} aria-label={`Call ${person.name}`}>
+        <CallLink person={person} className="round-call" aria-label={`Call ${person.name}`}>
           <Icon name="phone" size={20} />
-        </a>
+        </CallLink>
       )}
     </div>
   );

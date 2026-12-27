@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
-import { ErrorBox, Loading, formatDate, telLink, typeMeta } from "../components.jsx";
+import { ErrorBox, Loading, formatDate, typeMeta } from "../components.jsx";
+import { CallLink } from "../calling.jsx";
 import { Icon } from "../icons.jsx";
 import { pickMimeType } from "../capture/Recorder.jsx";
 import { createPauseDetector, readLevel } from "../capture/pause.js";
@@ -138,9 +139,9 @@ export default function ChatScreen({ open, onClose, onSaved }) {
                 <div className="bubble-actions">
                   <ListenButton text={m.text} open={open} />
                   {m.people.map((p) => (
-                    <a key={p.id} className="btn primary small-btn" href={telLink(p.phone)}>
+                    <CallLink key={p.id} person={p} className="btn primary small-btn">
                       <Icon name="phone" size={18} /> Call {p.name}
-                    </a>
+                    </CallLink>
                   ))}
                 </div>
                 {m.new_people.map((p, j) =>

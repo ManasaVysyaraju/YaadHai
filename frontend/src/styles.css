@@ -1898,3 +1898,112 @@ li.privacy {
     transition: none !important;
   }
 }
+
+/* ---------- call card and "Did you talk?" ---------- */
+
+.reason-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.card-hint {
+  margin-top: 12px;
+  padding: 6px;
+  font-weight: 600;
+}
+
+.call-card {
+  padding: 20px 18px 10px;
+  border: 2px solid var(--ink);
+  border-top: 10px solid var(--tone);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  background: var(--card);
+}
+
+.call-card header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.call-card h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.call-card ul {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.call-card li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-left: 14px;
+  border-left: 4px solid var(--note);
+  color: var(--note);
+}
+
+.call-card .question {
+  --note: #6fd39c;
+}
+
+.call-card .moment-text {
+  width: 100%;
+  margin: 4px 0 0;
+  color: var(--ink);
+}
+
+.call-card-more {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.did-you-talk {
+  position: fixed;
+  z-index: 15;
+  inset: 12px 12px auto;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 16px 18px;
+  border: 2px solid var(--dark);
+  border-radius: 8px;
+  box-shadow: 4px 4px 0 var(--dark);
+  background: #fff;
+  color: var(--dark);
+  animation: rise 0.25s ease-out;
+}
+
+.talk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+@media (min-width: 860px) {
+  .did-you-talk {
+    top: 74px; /* below the top bar */
+  }
+}
+
+/* ---------- sample call ---------- */
+
+.sample-audio {
+  width: 100%;
+}
+
+.call-lines {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}

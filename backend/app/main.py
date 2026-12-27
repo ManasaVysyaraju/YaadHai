@@ -13,11 +13,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from . import rules
+from .calls_api import router as calls_router
 from .chat_api import router as chat_router
 from .db import get_db, init_db
 from .notes_api import router as notes_router
 from .records import add_record, records_by_id
-from .rows import _days, _moment_out, _person_ref, _to_rule_moment, _to_rule_person, _user_rows
+from .rows import _days, _moment_out, _owned_person, _person_ref, _to_rule_moment, _to_rule_person, _user_rows
+from .sample_api import router as sample_router
 from .sessions import current_user_id
 from .voice_api import router as voice_router
 
@@ -32,6 +34,8 @@ app = FastAPI(title="Yaad Hai?", lifespan=lifespan)
 app.include_router(notes_router)
 app.include_router(voice_router)
 app.include_router(chat_router)
+app.include_router(calls_router)
+app.include_router(sample_router)
 
 
 # ---------- models ----------
@@ -88,15 +92,6 @@ def _person_out(row: sqlite3.Row, moments: list[rules.Moment], today: date, allo
             _to_rule_person(row), moments, today, allow
         ).isoformat(),
     }
-
-
-def _owned_person(conn: sqlite3.Connection, user_id: int, person_id: int) -> sqlite3.Row:
-    row = conn.execute(
-        "SELECT * FROM people WHERE id = ? AND user_id = ?", (person_id, user_id)
-    ).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Person not found.")
-    return row
 
 
 def _today(value: Optional[date]) -> date:

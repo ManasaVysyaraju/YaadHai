@@ -8,12 +8,17 @@ Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackath
 
 **Jump to:** [How it works](#how-it-works) · [Set it up](#set-it-up) · [Try it in two minutes](#try-it-in-two-minutes) · [Fix a problem](#fix-a-problem) · [What is built](#what-is-built)
 
+## Try it without a recording
+
+On the home screen, tap **Try a sample call**. You hear an invented call between Meera and her Papa. Sarvam reads it live, usually in under half a minute, and turns it into cards for you to check. Keep them, and Papa's call card shows what to talk about next. One tap removes the sample family again.
+
 ## How it works
 
 1. **Add a person.** Enter their name and phone number, how often you want to call, and which days suit you.
 2. **Say what happened.** After a call, talk for up to 30 seconds in any mix of languages. You can also type a moment, or upload a call recording you made.
 3. **Check the cards.** The app picks out the moments and puts each on a card, in the words that were said. You keep, edit or remove each one, and only the ones you keep are saved.
 4. **See when to call, and why.** The home screen shows a reason to call, and the calendar shows check-ups, birthdays and good days to call.
+5. **Call, then repeat.** The call card gives you things to talk about. After you tap Call, the app asks "Did you talk?" If you say yes, it plans the next call and offers a new voice note.
 
 For example, you say:
 
@@ -35,6 +40,7 @@ There are two more types: 💛 Sweet, and 🤍 Sensitive for illness, money trou
 | Screen | What you do there |
 | --- | --- |
 | **Home** | Tap the hanging phone for a reason to call. Open a person, call them, or add someone new. |
+| **Call card** | See what to talk about: one follow-up, one happy memory and one easy question. Listen to it, call, or tap "Not today". |
 | **Person** | Record a note, upload a call or type a moment, and see everything saved about them. |
 | **Moments** | A diary of every recording, upload and note by date and time, with a short summary for recordings and uploads. Filter it by person or type. Listen to a card, or read it in 10 Indian languages. |
 | **Calendar** | See what is coming up and when to call. Add a date yourself. |
@@ -72,7 +78,7 @@ The rules are in [`rules.py`](backend/app/rules.py), and the card checks are in 
 | **Saaras v4**, codemix mode | Turns mixed-language voice notes into text |
 | **Saaras v4 Batch API** | Transcribes uploaded calls and separates the two speakers |
 | **Sarvam 105B** | Finds the moments, labels their type, writes the short summaries, and answers in the chat |
-| **Bulbul v4 Flash** | Reads cards and chat answers aloud |
+| **Bulbul v4 Flash** | Reads cards, the call card and chat answers aloud |
 | **Mayura v1** | Translates cards into 10 Indian languages |
 | **Dictate** | Turns a spoken chat message into clean text, without the "umm"s |
 | **Sarvam Prism** | Catches sad moments, checks chat answers and summaries for made-up details, and tells English from Hinglish |
@@ -209,11 +215,15 @@ backend/
   app/notes_api.py   Voice notes, call uploads and saving approved cards
   app/voice_api.py   Listen and translate
   app/chat_api.py    The Ask chat
+  app/sample_api.py  The sample call and its invented family
+  app/calls_api.py   The call card, "Not today" and "Did you talk?"
   app/sarvam.py      Every call to Sarvam
   tests/             Tests for the rules, dates, cards and API
   scripts/           Small scripts that try the real Sarvam APIs
 frontend/
-  src/screens/       Home, Moments, Calendar, Ask, Person, Add person
+  src/screens/       Home, Moments, Calendar, Ask, Person, Add person, Call card
+  src/screens/SampleCallScreen.jsx
+  src/calling.jsx    Call buttons and "Did you talk?"
   src/capture/       Recorder, call upload and card review
   src/HangingPhone.jsx
 ```
@@ -227,6 +237,4 @@ Built with React and Vite, FastAPI and SQLite.
 **Coming next**
 
 - Nudges sent on Telegram
-- A call card with one follow-up, one happy memory and one easy question
-- "Did you talk?" after each call, to update the last call date
 - "Your 2026 with Papa", a card of the year's best moments

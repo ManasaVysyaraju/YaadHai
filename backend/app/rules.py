@@ -185,37 +185,73 @@ def _tone(moment_type: Optional[str]) -> str:
     return "warm"
 
 
+def _pick_follow_up(
+    person: Person, moments: Iterable[Moment], today: date, allow_sensitive: bool
+) -> Optional[Moment]:
+    """A dated follow-up whose day has come, else an unused undated one."""
+    mine = [m for m in moments if m.person_id == person.id and _usable(m, allow_sensitive)]
+    for due_day, m in _dated_follow_ups(person, mine, allow_sensitive):
+        if due_day <= today:
+            return m
+    undated = [m for m in mine if _is_single_use(m) and m.event_date is None]
+    return min(undated, key=lambda m: m.id, default=None)
+
+
+def _pick_happy(person: Person, moments: Iterable[Moment], today: date) -> Optional[Moment]:
+    """A funny or sweet moment not used in the last 30 days, least recently used first."""
+    fresh = [
+        m
+        for m in moments
+        if m.person_id == person.id
+        and m.type in (FUNNY, SWEET)
+        and (m.last_used is None or (today - m.last_used).days >= REPEAT_AFTER_DAYS)
+    ]
+    return min(fresh, key=lambda m: (m.last_used or date.min, m.id), default=None)
+
+
 def _pick_moment(
     person: Person, moments: list[Moment], today: date, allow_sensitive: bool
 ) -> tuple[Optional[Moment], str]:
     """Choose which moment to use for this person. Returns (moment, kind)."""
-    mine = [m for m in moments if m.person_id == person.id and _usable(m, allow_sensitive)]
-
-    # 1. A dated follow-up whose day has come.
-    for due_day, m in _dated_follow_ups(person, mine, allow_sensitive):
-        if due_day <= today:
-            return m, "follow_up"
-
-    # 2. An undated follow-up (or allowed sensitive moment) that has not been used.
-    undated = sorted(
-        (m for m in mine if _is_single_use(m) and m.event_date is None), key=lambda m: m.id
-    )
-    if undated:
-        kind = "follow_up" if undated[0].type == FOLLOW_UP else "moment"
-        return undated[0], kind
-
-    # 3. A funny or sweet moment not used in the last 30 days, least recently used first.
-    fresh = [
-        m
-        for m in mine
-        if m.type in (FUNNY, SWEET)
-        and (m.last_used is None or (today - m.last_used).days >= REPEAT_AFTER_DAYS)
-    ]
-    if fresh:
-        fresh.sort(key=lambda m: (m.last_used or date.min, m.id))
-        return fresh[0], "moment"
-
+    follow_up = _pick_follow_up(person, moments, today, allow_sensitive)
+    if follow_up:
+        dated_or_plain = follow_up.event_date is not None or follow_up.type == FOLLOW_UP
+        return follow_up, "follow_up" if dated_or_plain else "moment"
+    happy = _pick_happy(person, moments, today)
+    if happy:
+        return happy, "moment"
     return None, "question"
+
+
+@dataclass(frozen=True)
+class CallCard:
+    follow_up_id: Optional[int]
+    happy_id: Optional[int]
+    question: str
+
+
+def call_card(
+    person: Person, moments: Iterable[Moment], today: date, allow_sensitive: bool = False
+) -> CallCard:
+    """What to talk about on a call: one follow-up, one happy memory and one easy question."""
+    moments = list(moments)
+    follow_up = _pick_follow_up(person, moments, today, allow_sensitive)
+    happy = _pick_happy(person, moments, today)
+    return CallCard(
+        follow_up_id=follow_up.id if follow_up else None,
+        happy_id=happy.id if happy else None,
+        question=simple_question(today),
+    )
+
+
+def used_on_call(moment: Moment, day: date) -> bool:
+    """Whether a call on `day` uses up a moment that was on screen.
+
+    A check-up that has not happened yet still needs asking about afterwards.
+    """
+    if _is_single_use(moment) and moment.event_date is not None:
+        return moment.event_date < day
+    return True
 
 
 def is_ignored(nudge: SentNudge, today: date) -> bool:

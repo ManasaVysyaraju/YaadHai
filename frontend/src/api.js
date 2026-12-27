@@ -62,6 +62,17 @@ export const api = {
   listPeople: () => request(`/api/people?today=${todayISO()}`),
   getPerson: (id) => request(`/api/people/${id}?today=${todayISO()}`),
   todaysNudge: () => request(`/api/nudge/preview?date=${todayISO()}`),
+
+  // What to talk about on a call. Returns { person, follow_up, happy_memory, question }.
+  callCard: (id) => request(`/api/people/${id}/card?today=${todayISO()}`),
+  speakCard: (id) =>
+    request(`/api/people/${id}/card/speech`, { method: "POST", body: JSON.stringify({ date: todayISO() }) }),
+  notToday: (id) =>
+    request(`/api/people/${id}/not-today`, { method: "POST", body: JSON.stringify({ date: todayISO() }) }),
+  // "Did you talk?" Yes. date is the day the Call button was tapped.
+  called: (id, date, momentIds) =>
+    request(`/api/people/${id}/called`, { method: "POST", body: JSON.stringify({ date, moment_ids: momentIds }) }),
+
   listMoments: () => request("/api/moments"),
   calendar: () => request(`/api/calendar?today=${todayISO()}`),
   addPerson: (data) => request("/api/people", { method: "POST", body: JSON.stringify(data) }),
@@ -85,6 +96,11 @@ export const api = {
     if (personId) form.append("person_id", String(personId));
     return request("/api/notes/call", { method: "POST", body: form });
   },
+  // The invented call. Returns { lines, people }; people is empty until it is read.
+  sampleCall: () => request("/api/sample"),
+  // Adds the sample family and reads the call. Returns { job_id, people }.
+  readSampleCall: () => request("/api/sample/call", { method: "POST", body: JSON.stringify({ date: todayISO() }) }),
+  removeSample: () => request("/api/sample", { method: "DELETE" }),
   callStatus: (jobId) => request(`/api/notes/call/${jobId}`),
 
   // A saved card in another language. Returns { text }.

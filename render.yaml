@@ -3,7 +3,7 @@ services:
     name: yaadhai
     runtime: python
     plan: free
-    buildCommand: pip install -r backend/requirements.txt && cd frontend && npm ci && npm run build
+    buildCommand: pip install -r backend/requirements.txt && cd frontend && npm ci && npm run build && cd ../backend && (python scripts/make_sample_call.py || echo "The app will make the sample call on first use")
     startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: PYTHON_VERSION

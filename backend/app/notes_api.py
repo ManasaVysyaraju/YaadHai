@@ -182,7 +182,6 @@ def upload_call(
             detail="Please upload an audio file such as MP3, M4A, WAV, AAC, OGG or AMR.",
         )
 
-    _clean_old_jobs()
     folder = tempfile.mkdtemp(prefix="yh-call-")
     try:
         path = _save_upload(audio, folder, "call" + ext, CALL_MAX_BYTES)
@@ -190,6 +189,14 @@ def upload_call(
         shutil.rmtree(folder, ignore_errors=True)
         raise
 
+    return {"job_id": start_call_job(user_id, folder, path, people, person_id, today or date.today())}
+
+
+def start_call_job(
+    user_id: int, folder: str, path: str, people: list[dict], person_id: Optional[int], today: date
+) -> str:
+    """Read a call in the background. The job deletes `folder` when it is done with the audio."""
+    _clean_old_jobs()
     job_id = uuid.uuid4().hex
     with _jobs_lock:
         _jobs[job_id] = {
@@ -201,8 +208,8 @@ def upload_call(
             "recorded_at": now_utc().isoformat(),
             "created": time.time(),
         }
-    _start_thread(_run_call_job, job_id, folder, path, people, person_id, today or date.today())
-    return {"job_id": job_id}
+    _start_thread(_run_call_job, job_id, folder, path, people, person_id, today)
+    return job_id
 
 
 @router.get("/notes/call/{job_id}")

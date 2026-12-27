@@ -7,9 +7,9 @@ import {
   NudgePill,
   daysSummary,
   formatTime,
-  telLink,
   toneClass,
 } from "../components.jsx";
+import { CallLink, useCallSaved } from "../calling.jsx";
 import { Icon } from "../icons.jsx";
 import MomentForm from "../MomentForm.jsx";
 import Recorder from "../capture/Recorder.jsx";
@@ -17,10 +17,10 @@ import CallUpload from "../capture/CallUpload.jsx";
 import ReviewCards from "../capture/ReviewCards.jsx";
 import MomentCard, { LanguagePicker, savedLanguage } from "./MomentCard.jsx";
 
-export default function PersonScreen({ personId }) {
+export default function PersonScreen({ personId, recordNow = false }) {
   const [person, setPerson] = useState(null);
   const [loadError, setLoadError] = useState(null);
-  const [mode, setMode] = useState(null); // null | record | upload | review
+  const [mode, setMode] = useState(recordNow ? "record" : null); // null | record | upload | review
   const [drafts, setDrafts] = useState(null);
   const [people, setPeople] = useState([]);
   const [toast, setToast] = useState(null);
@@ -39,6 +39,7 @@ export default function PersonScreen({ personId }) {
     setPerson(null);
     load();
   }, [load]);
+  useCallSaved(load);
 
   const showCards = (source) => async (result) => {
     let list;
@@ -87,8 +88,11 @@ export default function PersonScreen({ personId }) {
         <div className="next">
           <NudgePill date={person.next_nudge_date} />
         </div>
-        <a className="btn call-btn" href={telLink(person.phone)}>
+        <CallLink person={person} className="btn call-btn">
           <Icon name="phone" size={20} /> Call {person.name}
+        </CallLink>
+        <a className="card-hint" href={`#/call/${person.id}`}>
+          What should we talk about?
         </a>
       </div>
 

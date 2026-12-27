@@ -7,10 +7,10 @@ import {
   NudgePill,
   daysFromToday,
   formatDate,
-  telLink,
   toneClass,
   typeMeta,
 } from "../components.jsx";
+import { CallLink, useCallSaved } from "../calling.jsx";
 import HangingPhone from "../HangingPhone.jsx";
 import { Icon } from "../icons.jsx";
 import { DateBlock } from "./CalendarScreen.jsx";
@@ -25,6 +25,7 @@ function reasonsToCall(people, nudge) {
     reasons.push({
       title: "Today's reason to call",
       person: nudge.person,
+      momentId: nudge.moment?.id,
       text: nudge.moment?.text ?? nudge.question,
       isQuestion: !nudge.moment,
       date: nudge.moment?.event_date,
@@ -33,7 +34,7 @@ function reasonsToCall(people, nudge) {
   for (const p of people) {
     const m = p.latest_moment;
     if (p.id === nudge?.person.id || !m || m.type === "sensitive") continue;
-    reasons.push({ title: "A little something from", person: p, text: m.text, date: m.event_date });
+    reasons.push({ title: "A little something from", person: p, momentId: m.id, text: m.text, date: m.event_date });
   }
   return reasons;
 }
@@ -65,6 +66,7 @@ export default function HomeScreen() {
   useEffect(() => {
     load();
   }, [load]);
+  useCallSaved(load);
 
   const reasons = data?.reasons ?? [];
   const reason = reasons.length ? reasons[turn % reasons.length] : null;
@@ -83,8 +85,15 @@ export default function HomeScreen() {
                 <p className="reason-text">{reason.text}</p>
                 {reason.date && <p className="reason-date">{formatDate(reason.date)}</p>}
                 <div className="reason-actions">
-                  <a className="btn primary" href={telLink(reason.person.phone)}>
+                  <CallLink
+                    person={reason.person}
+                    momentIds={reason.momentId ? [reason.momentId] : []}
+                    className="btn primary"
+                  >
                     <Icon name="phone" size={20} /> Call {reason.person.name}
+                  </CallLink>
+                  <a className="btn ghost" href={`#/call/${reason.person.id}`}>
+                    What to talk about
                   </a>
                 </div>
               </div>
@@ -116,6 +125,10 @@ export default function HomeScreen() {
           <a className="btn primary" href="#/add">
             <Icon name="plus" size={20} /> Add your first person
           </a>
+          <p className="muted">Just looking around? See what it finds in a phone call.</p>
+          <a className="btn ghost" href="#/sample">
+            <Icon name="phone" size={20} /> Try a sample call
+          </a>
         </section>
       )}
 
@@ -124,6 +137,9 @@ export default function HomeScreen() {
           <section>
             <div className="section-head">
               <h2>Your people</h2>
+              <a className="head-link" href="#/sample">
+                <Icon name="phone" size={20} /> Try a sample call
+              </a>
             </div>
             <ul className="people">
               {data.people.map((p) => (
@@ -179,9 +195,9 @@ function PersonCard({ person: p }) {
     <li className={`person-card ${toneClass(p)}`}>
       <div className="person-top">
         <Avatar name={p.name} person={p} size={56} />
-        <a className="round-call" href={telLink(p.phone)} aria-label={`Call ${p.name}`}>
+        <CallLink person={p} className="round-call" aria-label={`Call ${p.name}`}>
           <Icon name="phone" size={22} />
-        </a>
+        </CallLink>
       </div>
       <h3>
         <a className="card-link" href={`#/person/${p.id}`}>

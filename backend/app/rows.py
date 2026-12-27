@@ -6,6 +6,8 @@ import sqlite3
 from datetime import date
 from typing import Optional
 
+from fastapi import HTTPException
+
 from . import rules
 
 
@@ -36,6 +38,15 @@ def _to_rule_moment(row: sqlite3.Row) -> rules.Moment:
         event_date=_d(row["event_date"]),
         last_used=_d(row["last_used"]),
     )
+
+
+def _owned_person(conn: sqlite3.Connection, user_id: int, person_id: int) -> sqlite3.Row:
+    row = conn.execute(
+        "SELECT * FROM people WHERE id = ? AND user_id = ?", (person_id, user_id)
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Person not found.")
+    return row
 
 
 def _user_rows(conn: sqlite3.Connection, user_id: int):

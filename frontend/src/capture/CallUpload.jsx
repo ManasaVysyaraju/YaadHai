@@ -1,13 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { api } from "../api.js";
 import { ErrorBox } from "../components.jsx";
-
-const POLL_MS = 3000;
-const STAGES = {
-  uploading: "Sending the recording…",
-  transcribing: "Sarvam is listening to the call. Longer calls take a few minutes.",
-  finding_moments: "Finding the moments…",
-};
+import { CallJobProgress, useCallJob } from "./useCallJob.jsx";
 
 function sizeLabel(bytes) {
   return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
@@ -17,58 +11,15 @@ function sizeLabel(bytes) {
 export default function CallUpload({ personId, name, onCards, onCancel }) {
   const [file, setFile] = useState(null);
   const [consent, setConsent] = useState(false);
-  const [phase, setPhase] = useState("pick"); // pick | working | error
-  const [stage, setStage] = useState("uploading");
-  const [error, setError] = useState(null);
-  const pollRef = useRef(null);
-  const aliveRef = useRef(true);
+  const { phase, stage, error, setError, run } = useCallJob((result) => {
+    setFile(null);
+    onCards(result);
+  });
 
-  useEffect(() => {
-    // Set on every mount: React runs effects twice in development.
-    aliveRef.current = true;
-    return () => {
-      aliveRef.current = false;
-      clearTimeout(pollRef.current);
-    };
-  }, []);
-
-  const poll = (jobId) => {
-    pollRef.current = setTimeout(async () => {
-      if (!aliveRef.current) return;
-      try {
-        const status = await api.callStatus(jobId);
-        if (!aliveRef.current) return;
-        if (status.state === "done") {
-          setFile(null);
-          onCards({ cards: status.cards, transcript: null, recorded_at: status.recorded_at });
-        } else if (status.state === "failed") {
-          setError(status.error);
-          setPhase("error");
-        } else {
-          setStage(status.stage);
-          poll(jobId);
-        }
-      } catch (e) {
-        setError(e.message);
-        setPhase("error");
-      }
-    }, POLL_MS);
-  };
-
-  const submit = async () => {
+  const submit = () => {
     if (!file) return setError("Choose a recording first.");
     if (!consent) return setError("Please confirm that everyone on the call agreed to the recording.");
-    setError(null);
-    setStage("uploading");
-    setPhase("working");
-    try {
-      const { job_id } = await api.uploadCall(file, personId, consent);
-      setStage("transcribing");
-      poll(job_id);
-    } catch (e) {
-      setError(e.message);
-      setPhase("error");
-    }
+    return run(() => api.uploadCall(file, personId, consent));
   };
 
   return (
@@ -84,7 +35,7 @@ export default function CallUpload({ personId, name, onCards, onCancel }) {
         <>
           <p className="muted">
             Pick a recording of your call with {name} that you made yourself. Yaad Hai? never
-            records calls.
+            records calls. No recording? <a href="#/sample">Try a sample call</a>.
           </p>
           <label className={file ? "file-drop has-file" : "file-drop"}>
             <input
@@ -123,15 +74,7 @@ export default function CallUpload({ personId, name, onCards, onCancel }) {
       )}
 
       {phase === "working" && (
-        <div className="working">
-          <div className="loading" aria-hidden="true">
-            <span className="dot" />
-            <span className="dot" />
-            <span className="dot" />
-          </div>
-          <p className="center" aria-live="polite">{STAGES[stage] ?? "Working…"}</p>
-          <p className="center muted small">You can keep this screen open.</p>
-        </div>
+        <CallJobProgress stage={stage} />
       )}
 
       <p className="privacy">
