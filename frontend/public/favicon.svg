@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#3133a3"/>
+  <!-- The app's hanging phone, tilted, with two ring marks. -->
+  <path d="M46 10q8 3 9 11M44 18q3 1 4 5" fill="none" stroke="#ffb053" stroke-width="4" stroke-linecap="round"/>
+  <g transform="translate(29 34) rotate(-38) scale(.275) translate(-104 -241)">
+    <path d="M76 150H114Q146 150 146 184V298Q146 332 114 332H76Q62 332 62 318V292Q62 278 76 278H90Q104 278 104 264V218Q104 204 90 204H76Q62 204 62 190V164Q62 150 76 150Z" fill="#e96c2f" stroke="#131313" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M118 166Q132 168 132 188V294Q132 314 118 316" fill="none" stroke="#ffc59f" stroke-width="9" stroke-linecap="round"/>
+  </g>
+</svg>
