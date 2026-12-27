@@ -1156,6 +1156,32 @@ select:focus {
   grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
 }
 
+.diary-day {
+  margin-top: 28px;
+}
+
+.diary-entry {
+  margin: 14px 0 26px;
+}
+
+.diary-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.diary-head time {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.diary-summary {
+  max-width: 65ch;
+  margin: 0 0 14px;
+}
+
 .moment {
   display: flex;
   flex-direction: column;
@@ -1849,8 +1875,11 @@ li.privacy {
   flex: none;
 }
 
+/* The ring grows with your voice, so you can see it is hearing you. */
 .dictate.on {
   background: var(--orange);
+  box-shadow: 0 0 0 calc(var(--level, 0) * 9px) rgb(255 255 255 / 30%);
+  transition: box-shadow 0.1s linear;
 }
 
 @media (max-width: 360px) {

@@ -36,9 +36,9 @@ There are two more types: 💛 Sweet, and 🤍 Sensitive for illness, money trou
 | --- | --- |
 | **Home** | Tap the hanging phone for a reason to call. Open a person, call them, or add someone new. |
 | **Person** | Record a note, upload a call or type a moment, and see everything saved about them. |
-| **Moments** | See every card, filtered by person or type. Listen to a card, or read it in 10 Indian languages. |
+| **Moments** | A diary of every recording, upload and note by date and time, with a short summary for recordings and uploads. Filter it by person or type. Listen to a card, or read it in 10 Indian languages. |
 | **Calendar** | See what is coming up and when to call. Add a date yourself. |
-| **Ask** (floating button on every screen) | Chat about your saved moments by typing or speaking: "Who should I call today?" Tell it something new and it makes a card for you to check. |
+| **Ask** (floating button on every screen) | Chat about your saved moments by typing or speaking: "Who should I call today?" Tap the mic once and talk: it sends when you pause. Tell it something new and it makes a card for you to check, or say "Add Nani" and it fills in a form for you to save. |
 
 ### From your voice to a card
 
@@ -49,7 +49,8 @@ flowchart TD
     T -->|Sarvam 105B| D[Draft cards]
     D --> C[Plain code checks the quote, person and date]
     C -->|Sarvam Prism checks for sad moments| R{You review each card}
-    R -->|Keep| S[(Saved in SQLite)]
+    R -->|Keep| M[Short summary of the kept cards, which you check]
+    M --> S[(Saved in SQLite)]
     R -->|Remove| X[Not saved]
     S --> H[Home, Moments and Calendar]
 ```
@@ -70,17 +71,17 @@ The rules are in [`rules.py`](backend/app/rules.py), and the card checks are in 
 | --- | --- |
 | **Saaras v4**, codemix mode | Turns mixed-language voice notes into text |
 | **Saaras v4 Batch API** | Transcribes uploaded calls and separates the two speakers |
-| **Sarvam 105B** | Finds the moments, labels their type, and answers in the chat |
+| **Sarvam 105B** | Finds the moments, labels their type, writes the short summaries, and answers in the chat |
 | **Bulbul v4 Flash** | Reads cards and chat answers aloud |
 | **Mayura v1** | Translates cards into 10 Indian languages |
 | **Dictate** | Turns a spoken chat message into clean text, without the "umm"s |
-| **Sarvam Prism** | Catches sad moments, checks chat answers for made-up details, and tells English from Hinglish |
+| **Sarvam Prism** | Catches sad moments, checks chat answers and summaries for made-up details, and tells English from Hinglish |
 
 ### Privacy
 
 - The app never records calls. Before you upload a recording, you confirm that everyone on it agreed.
-- Audio is deleted right after transcription, even if a later step fails. Transcripts are not kept.
-- Chats are not saved, and phone numbers are never sent to Sarvam.
+- Audio is deleted right after transcription, even if a later step fails. Transcripts are not kept. Only the cards you keep, the time, and a short summary of those cards are saved.
+- Chats are not saved. Saved phone numbers, and numbers you type in the chat, are never sent to Sarvam.
 - Each visitor has a private session and sees only their own family.
 - Sarvam processes your voice and text. Only the backend calls it, so your API key never reaches the browser.
 

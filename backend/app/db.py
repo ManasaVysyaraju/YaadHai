@@ -38,6 +38,14 @@ CREATE TABLE IF NOT EXISTS people (
     snoozed_until  TEXT                    -- ISO date, set by "Not today"
 );
 
+CREATE TABLE IF NOT EXISTS records (
+    id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL CHECK (kind IN ('voice_note', 'call', 'chat', 'typed')),
+    created_at TEXT NOT NULL,              -- UTC, ISO
+    summary    TEXT                        -- approved by the user, from the cards they kept
+);
+
 CREATE TABLE IF NOT EXISTS moments (
     id         INTEGER PRIMARY KEY,
     person_id  INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
@@ -45,7 +53,8 @@ CREATE TABLE IF NOT EXISTS moments (
     type       TEXT NOT NULL CHECK (type IN ('follow_up', 'funny', 'sweet', 'sensitive')),
     event_date TEXT,
     approved   INTEGER NOT NULL DEFAULT 0,
-    last_used  TEXT
+    last_used  TEXT,
+    record_id  INTEGER REFERENCES records(id) ON DELETE SET NULL  -- empty for moments saved before Dec 27
 );
 
 CREATE TABLE IF NOT EXISTS nudges (
@@ -83,6 +92,9 @@ def connect() -> sqlite3.Connection:
 def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        # Databases made before records existed: add the column and keep every moment.
+        if "record_id" not in {c["name"] for c in conn.execute("PRAGMA table_info(moments)")}:
+            conn.execute("ALTER TABLE moments ADD COLUMN record_id INTEGER REFERENCES records(id) ON DELETE SET NULL")
 
 
 def get_db() -> Iterator[sqlite3.Connection]:

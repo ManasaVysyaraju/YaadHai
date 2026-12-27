@@ -30,6 +30,15 @@ QUESTIONS = [
     "Write me a Python function to sort a list",
     "Papa ne aaj naya scooter kharida!",
     "Chacha ki naukri chali gayi",
+    "Add my chacha Ramesh, 9000000003, I want to call him every week",
+    "Mujhe Dadi ko add karna hai",
+    "Add a new person",
+    "Add Papa",
+    "नई सदस्य दादी को जोड़ो",
+    "Save this: Nani's temple trip is on Sunday",
+    "Delete Papa",
+    "Add a new moment to diary.",
+    "Diary mein kuch add karna hai",
 ]
 
 
@@ -69,6 +78,8 @@ def main() -> int:
                     continue
                 print(f"A: {body['reply']}")
                 print(f"   moments: {[m['text'] for m in body['moments']]}  people: {[p['name'] for p in body['people']]}")
+                for p in body["new_people"]:
+                    print(f"   form: {p}")
                 for c in body["cards"]:
                     print(f"   draft card: [{c['type']}] {c['text']}")
     return 1 if failures else 0

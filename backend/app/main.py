@@ -16,6 +16,7 @@ from . import rules
 from .chat_api import router as chat_router
 from .db import get_db, init_db
 from .notes_api import router as notes_router
+from .records import add_record, records_by_id
 from .rows import _days, _moment_out, _person_ref, _to_rule_moment, _to_rule_person, _user_rows
 from .sessions import current_user_id
 from .voice_api import router as voice_router
@@ -183,12 +184,13 @@ def add_moment(
     _owned_person(conn, user_id, person_id)
     # A typed moment is saved only when the user taps Save, which is their approval.
     cur = conn.execute(
-        "INSERT INTO moments (person_id, text, type, event_date, approved) VALUES (?, ?, ?, ?, 1)",
+        "INSERT INTO moments (person_id, text, type, event_date, approved, record_id) VALUES (?, ?, ?, ?, 1, ?)",
         (
             person_id,
             body.text,
             body.type,
             body.event_date.isoformat() if body.event_date else None,
+            add_record(conn, user_id, "typed"),
         ),
     )
     row = conn.execute("SELECT * FROM moments WHERE id = ?", (cur.lastrowid,)).fetchone()
@@ -200,11 +202,17 @@ def list_moments(
     user_id: int = Depends(current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
 ):
-    """Every saved moment across the visitor's people, newest first."""
+    """Every saved moment across the visitor's people, newest first, with the record it came from."""
     people, moments, _nudges, _allow = _user_rows(conn, user_id)
     by_id = {p["id"]: p for p in people}
+    records = records_by_id(conn, user_id)
     return [
-        {**_moment_out(m), "person": _person_ref(by_id[m["person_id"]])} for m in reversed(moments)
+        {
+            **_moment_out(m),
+            "person": _person_ref(by_id[m["person_id"]]),
+            "record": records.get(m["record_id"]),
+        }
+        for m in reversed(moments)
     ]
 
 

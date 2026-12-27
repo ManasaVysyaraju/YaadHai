@@ -103,6 +103,106 @@ def test_news_becomes_draft_cards_and_saves_nothing(client, papa, monkeypatch):
     assert client.get("/api/moments").json() == []
 
 
+def test_adding_someone_gives_a_form_and_saves_nothing(client, papa, monkeypatch):
+    prompts = _fake_chat(monkeypatch, {"reply": "Check the form.", "new_people": [
+        {"name": "Nani", "relation": "Grandmother", "every_days": "7"}, {"name": "Papa"}, "junk"]})
+    body = _ask(client, "Add Nani, +91 90000 00002, and call her every week").json()
+    # The relation was never said, and Papa is already saved.
+    assert body["new_people"] == [{"name": "Nani", "relation": "", "phone": "+91 90000 00002", "call_gap_days": 7}]
+    assert "00002" not in json.dumps(prompts)
+    assert [p["name"] for p in client.get("/api/people").json()] == ["Papa"]
+
+
+def test_adding_someone_already_saved_says_so(client, papa, monkeypatch):
+    _fake_chat(monkeypatch, {"reply": "Check the form below.", "new_people": [{"name": "papa"}]})
+    body = _ask(client, "Add papa").json()
+    assert body["reply"] == "You've already added papa." and body["new_people"] == []
+
+
+def test_a_form_never_claims_the_person_is_added(client, monkeypatch):
+    _fake_chat(monkeypatch, {"reply": "Dadi ko add kar diya hai.", "new_people": [{"name": "Dadi"}]})
+    assert _ask(client, "Dadi ko add karo").json()["reply"] == "Here's a form for Dadi. Check it and tap Save person."
+
+
+def test_news_always_gives_a_card_in_the_users_words(client, papa, monkeypatch):
+    _fake_chat(monkeypatch, {"reply": "Lovely!", "news": True}, {"moments": []})
+    cards = _ask(client, "Papa sang today").json()["cards"]
+    assert [(c["text"], c["person_id"]) for c in cards] == [("Papa sang today", papa)]
+
+
+@pytest.mark.parametrize("text,reply", [
+    ("to dad add a new moment", "Sure! What happened with Papa?"),
+    ("Add moment to dad", "Sure! What happened with Papa?"),
+    ("Add a new moment to diary.", "Sure! What happened, and who is it about?"),
+    ("Can you add a memory for me?", "Sure! What happened, and who is it about?"),
+    ("papa ke liye moment add karo", "Zaroor! Papa ke saath kya hua?"),
+])
+def test_asking_to_add_a_moment_never_depends_on_the_ai(client, papa, monkeypatch, text, reply):
+    prompts = _fake_chat(monkeypatch)
+    assert _ask(client, text).json()["reply"] == reply
+    assert prompts == []
+
+
+@pytest.mark.parametrize("text", [
+    "Add to my diary: Papa sang today", "Add a new person", "What moments do I have?", "Add a moment for Chacha",
+])
+def test_anything_more_is_left_to_the_ai(client, papa, monkeypatch, text):
+    prompts = _fake_chat(monkeypatch, {"reply": "Okay."})
+    _ask(client, text)
+    assert len(prompts) == 1
+
+
+def test_adding_a_moment_with_nobody_saved_opens_the_person_form(client, monkeypatch):
+    _fake_chat(monkeypatch)
+    assert len(_ask(client, "Add a moment").json()["new_people"]) == 1
+
+
+@pytest.mark.parametrize("last,moments,count", [
+    ("Papa sang today", [{"person": "Papa", "text": "Sang", "type": "sweet", "quote": "Papa sang today"}], 1),
+    ("Never mind", [], 0),
+])
+def test_the_answer_to_what_happened_becomes_a_card(client, papa, monkeypatch, last, moments, count):
+    _fake_chat(monkeypatch, {"reply": "Okay!", "news": False}, {"moments": moments})
+    body = client.post("/api/chat", json={"today": TODAY, "messages": [
+        {"role": "user", "text": "Add a new moment to diary."}, {"role": "assistant", "text": "What happened?"},
+        {"role": "user", "text": last}]}).json()
+    assert len(body["cards"]) == count
+
+
+def test_a_date_said_while_asking_lands_on_the_card(client, papa, monkeypatch):
+    card = {"person": None, "text": "Sang", "type": "sweet", "when": "today", "quote": "He sang a song"}
+    _fake_chat(monkeypatch, {"reply": "Lovely!", "news": True}, {"moments": [card]})
+    request = "Add a moment for Papa on 5 Jan"
+    question = _ask(client, request).json()["reply"]
+    assert question == "Sure! What happened with Papa?"
+    body = client.post("/api/chat", json={"today": TODAY, "messages": [
+        {"role": "user", "text": request}, {"role": "assistant", "text": question},
+        {"role": "user", "text": "He sang a song"}]}).json()
+    assert body["cards"][0]["event_date"] == "2027-01-05"  # and not the "today" the AI made up
+
+
+def test_a_number_is_not_guessed_between_two_people(client, monkeypatch):
+    _fake_chat(monkeypatch, {"reply": "Check the forms.", "new_people": [{"name": "Nani"}, {"name": "Dadi"}]})
+    drafts = _ask(client, "Add Nani and Dadi 9000000002").json()["new_people"]
+    assert [(d["name"], d["phone"]) for d in drafts] == [("Nani", ""), ("Dadi", "")]
+
+
+def test_adding_someone_unnamed_gives_a_blank_form(client, monkeypatch):
+    _fake_chat(monkeypatch, {"reply": "Who is it?", "new_people": [{"name": "Ramesh", "every_days": 500}]})
+    assert _ask(client, "Add a new person").json()["new_people"] == [
+        {"name": "", "relation": "", "phone": "", "call_gap_days": None}]
+
+
+def test_he_means_the_person_named_just_before(client, papa, monkeypatch):
+    client.post("/api/people", json={**PAPA, "name": "Nani", "relation": ""})
+    card = {"person": None, "text": "Bought a scooter", "type": "sweet", "quote": "He bought a scooter"}
+    _fake_chat(monkeypatch, {"reply": "Lovely!", "news": True}, {"moments": [card]})
+    body = client.post("/api/chat", json={"today": TODAY, "messages": [
+        {"role": "user", "text": "Add a moment for Papa"}, {"role": "assistant", "text": "What happened?"},
+        {"role": "user", "text": "He bought a scooter"}]}).json()
+    assert [(c["person_id"], c["person_unclear"]) for c in body["cards"]] == [(papa, True)]
+
+
 def test_unreadable_answers_become_a_clear_error(client, monkeypatch):
     _fake_chat(monkeypatch, '{"reply": ', "{broken}")
     r = _ask(client)

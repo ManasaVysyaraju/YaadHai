@@ -3,7 +3,40 @@ import { api } from "../api.js";
 import { Avatar, ErrorBox, Loading, MOMENT_TYPES, toneClass } from "../components.jsx";
 import MomentCard, { LanguagePicker, savedLanguage } from "./MomentCard.jsx";
 
-/** Every saved moment in one place, filtered by person or type. */
+const KINDS = {
+  voice_note: { icon: "🎙️", label: "Voice note" },
+  call: { icon: "📞", label: "Uploaded call" },
+  chat: { icon: "💬", label: "From the chat" },
+  typed: { icon: "✏️", label: "Typed" },
+};
+
+/** Moments grouped by day, then by the recording or note they came from, newest first. */
+function byDay(moments) {
+  const entries = new Map();
+  for (const m of moments) {
+    const key = m.record?.id ?? "earlier";
+    if (!entries.has(key)) entries.set(key, { key, record: m.record, moments: [] });
+    entries.get(key).moments.push(m);
+  }
+  const days = new Map();
+  const sorted = [...entries.values()].sort((a, b) =>
+    (b.record?.created_at ?? "").localeCompare(a.record?.created_at ?? "")
+  );
+  for (const entry of sorted) {
+    const at = entry.record && new Date(entry.record.created_at); // shown in the visitor's own time
+    const day = at
+      ? at.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+      : "Earlier";
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push({
+      ...entry, moments: entry.record ? entry.moments.slice().reverse() : entry.moments, // as they were said
+      time: at && at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
+    });
+  }
+  return [...days];
+}
+
+/** Every saved moment as a diary, filtered by person or type. */
 export default function MomentsScreen() {
   const [moments, setMoments] = useState(null);
   const [error, setError] = useState(null);
@@ -28,6 +61,8 @@ export default function MomentsScreen() {
   if (!moments) return <Loading />;
 
   const people = [...new Map(moments.map((m) => [m.person.id, m.person])).values()];
+  const inRecord = new Map(); // how many moments each record has in all
+  for (const m of moments) if (m.record) inRecord.set(m.record.id, (inRecord.get(m.record.id) ?? 0) + 1);
   const shown = moments.filter((m) => (!who || m.person.id === who) && (!type || m.type === type));
 
   return (
@@ -87,11 +122,32 @@ export default function MomentsScreen() {
           {shown.length === 0 ? (
             <p className="empty-note">No moments match. Try another person or type.</p>
           ) : (
-            <ul className="moments wall">
-              {shown.map((m) => (
-                <MomentCard key={`${m.id}-${language}`} moment={m} language={language} person={m.person} />
-              ))}
-            </ul>
+            byDay(shown).map(([day, entries]) => (
+              <section key={day} className="diary-day">
+                <h2>{day}</h2>
+                {entries.map(({ key, record, time, moments: list }) => (
+                  <article key={key} className="diary-entry">
+                    {record && (
+                      <p className="diary-head">
+                        <time dateTime={record.created_at}>{time}</time>
+                        <span>
+                          <span aria-hidden="true">{KINDS[record.kind].icon}</span> {KINDS[record.kind].label}
+                        </span>
+                      </p>
+                    )}
+                    {/* A filter may hide some of the moments this summary is about. */}
+                    {record?.summary && inRecord.get(record.id) === list.length && (
+                      <p className="diary-summary">{record.summary}</p>
+                    )}
+                    <ul className="moments wall">
+                      {list.map((m) => (
+                        <MomentCard key={`${m.id}-${language}`} moment={m} language={language} person={m.person} />
+                      ))}
+                    </ul>
+                  </article>
+                ))}
+              </section>
+            ))
           )}
           <p className="privacy">
             🔒 When you listen to or translate a card, its text is sent to Sarvam. The audio and

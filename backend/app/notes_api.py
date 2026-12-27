@@ -1,8 +1,8 @@
 """Voice notes, call uploads and approving cards.
 
 Audio is written to a private temp folder, sent to Sarvam and deleted right after
-transcription, even if a later step fails. Transcripts are never saved. Cards are
-saved only when the user approves them.
+transcription, even if a later step fails. Transcripts are never saved. Cards and
+the summary are saved only when the user approves them.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import tempfile
 import threading
 import time
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from . import notes, sarvam
 from .db import get_db
+from .records import SUMMARY_MAX, Kind, add_record, now_utc, summarize
 from .sessions import current_user_id
 
 router = APIRouter(prefix="/api")
@@ -96,6 +97,7 @@ def voice_note(
     if ext is None:
         raise HTTPException(status_code=415, detail="This browser recorded audio in a format the app cannot read.")
 
+    recorded_at = now_utc().isoformat()
     folder = tempfile.mkdtemp(prefix="yh-note-")
     try:
         path = _save_upload(audio, folder, "note" + ext, NOTE_MAX_BYTES)
@@ -110,7 +112,7 @@ def voice_note(
         raise HTTPException(status_code=502, detail=str(e))
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    return {"transcript": transcript, "cards": cards}
+    return {"transcript": transcript, "cards": cards, "recorded_at": recorded_at}
 
 
 # ---------- call recording upload (Batch API, runs in the background) ----------
@@ -196,6 +198,7 @@ def upload_call(
             "stage": "uploading",
             "cards": None,
             "error": None,
+            "recorded_at": now_utc().isoformat(),
             "created": time.time(),
         }
     _start_thread(_run_call_job, job_id, folder, path, people, person_id, today or date.today())
@@ -208,7 +211,7 @@ def call_status(job_id: str, user_id: int = Depends(current_user_id)):
         job = _jobs.get(job_id)
         if job is None or job["user_id"] != user_id:
             raise HTTPException(status_code=404, detail="That upload was not found. Please upload it again.")
-        out = {k: job[k] for k in ("state", "stage", "cards", "error")}
+        out = {k: job[k] for k in ("state", "stage", "cards", "error", "recorded_at")}
         if job["state"] in ("done", "failed"):
             del _jobs[job_id]  # cards are handed over once and not kept
     return out
@@ -231,8 +234,35 @@ class CardIn(BaseModel):
         return v
 
 
-class CardsIn(BaseModel):
+class KeptCardsIn(BaseModel):
     cards: list[CardIn] = Field(min_length=1, max_length=20)
+
+
+class CardsIn(KeptCardsIn):
+    source: Kind = "chat"
+    recorded_at: Optional[datetime] = None
+    summary: Optional[str] = Field(default=None, max_length=SUMMARY_MAX)
+
+
+def _names(conn: sqlite3.Connection, user_id: int, cards: list[CardIn]) -> dict[int, str]:
+    names = {p["id"]: p["name"] for p in _people(conn, user_id)}
+    if any(c.person_id not in names for c in cards):
+        raise HTTPException(status_code=404, detail="Person not found.")
+    return names
+
+
+@router.post("/notes/summary")
+def summary(
+    body: KeptCardsIn,
+    user_id: int = Depends(current_user_id),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    """A short summary of the cards the user is keeping, for them to check. Saves nothing."""
+    names = _names(conn, user_id, body.cards)
+    try:
+        return {"summary": summarize([(names[c.person_id], c.text) for c in body.cards])}
+    except sarvam.SarvamError as e:
+        raise HTTPException(status_code=502, detail=str(e))
 
 
 @router.post("/moments/approve", status_code=201)
@@ -241,15 +271,14 @@ def approve_cards(
     user_id: int = Depends(current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
 ):
-    """Save only the cards the user kept."""
-    owned = {p["id"] for p in _people(conn, user_id)}
-    if any(c.person_id not in owned for c in body.cards):
-        raise HTTPException(status_code=404, detail="Person not found.")
+    """Save only the cards the user kept, as one record with its time and approved summary."""
+    _names(conn, user_id, body.cards)
+    record_id = add_record(conn, user_id, body.source, body.recorded_at, body.summary)
     saved = []
     for c in body.cards:
         cur = conn.execute(
-            "INSERT INTO moments (person_id, text, type, event_date, approved) VALUES (?, ?, ?, ?, 1)",
-            (c.person_id, c.text, c.type, c.event_date.isoformat() if c.event_date else None),
+            "INSERT INTO moments (person_id, text, type, event_date, approved, record_id) VALUES (?, ?, ?, ?, 1, ?)",
+            (c.person_id, c.text, c.type, c.event_date.isoformat() if c.event_date else None, record_id),
         )
         saved.append(cur.lastrowid)
     return {"saved": len(saved)}

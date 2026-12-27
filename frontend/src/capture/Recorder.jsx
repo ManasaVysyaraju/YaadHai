@@ -167,7 +167,7 @@ export default function Recorder({ personId, name, onCards, onCancel }) {
 
       <p className="privacy">
         🔒 Sarvam turns your voice into text. The audio is deleted right after, and nothing is
-        saved until you keep a card.
+        saved until you keep a card. The summary uses only the cards you keep.
       </p>
     </div>
   );

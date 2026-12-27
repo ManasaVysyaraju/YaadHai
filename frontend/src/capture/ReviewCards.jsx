@@ -4,8 +4,9 @@ import { ErrorBox, MOMENT_TYPES, typeMeta } from "../components.jsx";
 
 /**
  * Show each draft card to keep, edit or remove. Only kept cards are saved.
+ * A recording (source "voice_note" or "call") then gets a short summary to check.
  */
-export default function ReviewCards({ drafts, transcript, people, onSaved, onCancel }) {
+export default function ReviewCards({ drafts, transcript, source, recordedAt, people, onSaved, onCancel }) {
   const [cards, setCards] = useState(() =>
     drafts.map((d, i) => ({
       key: i,
@@ -23,6 +24,8 @@ export default function ReviewCards({ drafts, transcript, people, onSaved, onCan
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [showTranscript, setShowTranscript] = useState(false);
+  const [summary, setSummary] = useState(null); // null until the cards are settled
+  const isRecording = source === "voice_note" || source === "call";
 
   const update = (key, fields) =>
     setCards((all) => all.map((c) => (c.key === key ? { ...c, ...fields } : c)));
@@ -32,27 +35,56 @@ export default function ReviewCards({ drafts, transcript, people, onSaved, onCan
   const emptyText = kept.some((c) => !c.text.trim());
   const knownNames = new Set(people.map((p) => p.name.toLowerCase()));
 
-  const save = async () => {
+  const keptCards = () =>
+    kept.map((c) => ({
+      person_id: Number(c.person_id),
+      text: c.text.trim(),
+      type: c.type,
+      event_date: c.event_date || null,
+    }));
+
+  const ready = () => {
     if (needPerson.length) {
       document.getElementById(`draft-${needPerson[0].key}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return setError(
+      setError(
         needPerson.length === 1
           ? "One card doesn't say who it's about. Pick a person for it, or remove it."
           : `${needPerson.length} cards don't say who they're about. Pick a person for each, or remove them.`
       );
+      return false;
     }
-    if (emptyText) return setError("A kept card is empty. Write something or remove it.");
+    if (emptyText) {
+      setError("A kept card is empty. Write something or remove it.");
+      return false;
+    }
+    return true;
+  };
+
+  // The summary comes after the cards are chosen, so nothing removed can end up in it.
+  const summarize = async () => {
+    if (!ready()) return;
     setSaving(true);
     setError(null);
     try {
-      const result = await api.approveCards(
-        kept.map((c) => ({
-          person_id: Number(c.person_id),
-          text: c.text.trim(),
-          type: c.type,
-          event_date: c.event_date || null,
-        }))
-      );
+      setSummary((await api.summarizeCards(keptCards())).summary);
+    } catch (e) {
+      setSummary("");
+      setError(`${e.message} You can also write your own summary, or leave it empty.`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const save = async () => {
+    if (!ready()) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await api.approveCards(keptCards(), {
+        source,
+        recorded_at: recordedAt ?? null,
+        summary: summary?.trim() || null,
+      });
       onSaved(result.saved);
     } catch (e) {
       setError(e.message);
@@ -73,6 +105,39 @@ export default function ReviewCards({ drafts, transcript, people, onSaved, onCan
         <button type="button" className="btn primary block" onClick={onCancel}>
           OK
         </button>
+      </div>
+    );
+  }
+
+  const cardCount = `${kept.length} ${kept.length === 1 ? "card" : "cards"}`;
+
+  if (summary !== null) {
+    return (
+      <div className="review">
+        <div className="capture-head">
+          <h2>Summary</h2>
+          <button type="button" className="link-btn" onClick={() => { setSummary(null); setError(null); }} disabled={saving}>
+            Back to cards
+          </button>
+        </div>
+        <p className="muted small">
+          Made only from the {cardCount} you kept. Edit it, or clear it to save without one.
+        </p>
+        <textarea
+          rows={4}
+          maxLength={300}
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+          aria-label="Summary"
+          placeholder="No summary"
+          disabled={saving}
+        />
+        {error && <ErrorBox message={error} onRetry={saving ? null : summary ? save : summarize} retryLabel="Try again" />}
+        <div className="form-actions">
+          <button type="button" className="btn primary block" onClick={save} disabled={saving}>
+            {saving ? "One moment…" : `Save ${cardCount}`}
+          </button>
+        </div>
       </div>
     );
   }
@@ -193,22 +258,26 @@ export default function ReviewCards({ drafts, transcript, people, onSaved, onCan
         })}
       </ul>
 
-      {error && <ErrorBox message={error} onRetry={saving ? null : save} retryLabel="Try again" />}
+      {error && <ErrorBox message={error} onRetry={saving ? null : isRecording ? summarize : save} retryLabel="Try again" />}
 
       <div className="form-actions">
         <button
           type="button"
           className="btn primary block"
-          onClick={save}
+          onClick={isRecording ? summarize : save}
           disabled={saving || kept.length === 0}
         >
           {saving
-            ? "Saving…"
+            ? isRecording
+              ? "Writing a short summary…"
+              : "Saving…"
             : kept.length === 0
               ? "No cards kept"
               : needPerson.length
                 ? `Choose who ${needPerson.length === 1 ? "1 card is" : `${needPerson.length} cards are`} about`
-                : `Save ${kept.length} ${kept.length === 1 ? "card" : "cards"}`}
+                : isRecording
+                  ? `Keep ${cardCount}`
+                  : `Save ${cardCount}`}
         </button>
       </div>
     </div>

@@ -40,7 +40,7 @@ export default function PersonScreen({ personId }) {
     load();
   }, [load]);
 
-  const showCards = async (result) => {
+  const showCards = (source) => async (result) => {
     let list;
     try {
       list = await api.listPeople();
@@ -48,7 +48,7 @@ export default function PersonScreen({ personId }) {
       list = [person];
     }
     setPeople(list);
-    setDrafts(result);
+    setDrafts({ ...result, source });
     setMode("review");
   };
 
@@ -122,15 +122,17 @@ export default function PersonScreen({ personId }) {
         </>
       )}
       {mode === "record" && (
-        <Recorder personId={person.id} name={person.name} onCards={showCards} onCancel={closeCapture} />
+        <Recorder personId={person.id} name={person.name} onCards={showCards("voice_note")} onCancel={closeCapture} />
       )}
       {mode === "upload" && (
-        <CallUpload personId={person.id} name={person.name} onCards={showCards} onCancel={closeCapture} />
+        <CallUpload personId={person.id} name={person.name} onCards={showCards("call")} onCancel={closeCapture} />
       )}
       {mode === "review" && drafts && (
         <ReviewCards
           drafts={drafts.cards}
           transcript={drafts.transcript}
+          source={drafts.source}
+          recordedAt={drafts.recorded_at}
           people={people}
           onSaved={cardsSaved}
           onCancel={closeCapture}

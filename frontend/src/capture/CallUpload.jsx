@@ -40,7 +40,7 @@ export default function CallUpload({ personId, name, onCards, onCancel }) {
         if (!aliveRef.current) return;
         if (status.state === "done") {
           setFile(null);
-          onCards({ cards: status.cards, transcript: null });
+          onCards({ cards: status.cards, transcript: null, recorded_at: status.recorded_at });
         } else if (status.state === "failed") {
           setError(status.error);
           setPhase("error");
@@ -136,7 +136,7 @@ export default function CallUpload({ personId, name, onCards, onCancel }) {
 
       <p className="privacy">
         🔒 Sarvam processes the recording to find moments. We delete the audio and the transcript
-        after the cards are made, and save only the cards you keep.
+        after the cards are made, and save only the cards and summary you keep.
       </p>
     </div>
   );

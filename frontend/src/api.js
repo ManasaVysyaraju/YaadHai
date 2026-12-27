@@ -48,6 +48,7 @@ const LABELS = {
   event_date: "event date",
   person_id: "who it is about",
   cards: "the cards",
+  summary: "the summary",
   messages: "your message",
 };
 
@@ -106,7 +107,11 @@ export const api = {
   },
   speakReply: (text) => request("/api/chat/speech", { method: "POST", body: JSON.stringify({ text }) }),
 
-  // Save only the cards the user kept.
-  approveCards: (cards) =>
-    request("/api/moments/approve", { method: "POST", body: JSON.stringify({ cards }) }),
+  // One or two lines about the cards being kept. Returns { summary }. Nothing is saved.
+  summarizeCards: (cards) =>
+    request("/api/notes/summary", { method: "POST", body: JSON.stringify({ cards }) }),
+
+  // Save only the cards the user kept. record: { source, recorded_at?, summary? }.
+  approveCards: (cards, record) =>
+    request("/api/moments/approve", { method: "POST", body: JSON.stringify({ cards, ...record }) }),
 };

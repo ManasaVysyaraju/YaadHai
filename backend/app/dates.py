@@ -34,7 +34,12 @@ MONTHS = {
     "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7, "aug": 8,
     "august": 8, "sep": 9, "sept": 9, "september": 9, "oct": 10, "october": 10,
     "nov": 11, "november": 11, "dec": 12, "december": 12,
+    "जनवरी": 1, "फरवरी": 2, "फ़रवरी": 2, "मार्च": 3, "अप्रैल": 4, "मई": 5, "जून": 6, "जुलाई": 7,
+    "अगस्त": 8, "सितंबर": 9, "सितम्बर": 9, "अक्टूबर": 10, "नवंबर": 11, "नवम्बर": 11, "दिसंबर": 12, "दिसम्बर": 12,
 }
+
+FIXED_DAYS = {"christmas": (25, 12), "christmas eve": (24, 12), "new year's eve": (31, 12),
+              "new year": (1, 1), "new year's": (1, 1), "new year's day": (1, 1), "new year day": (1, 1)}
 
 TODAY_WORDS = {"today", "aaj", "aj", "आज", "tonight", "this evening", "this morning"}
 TOMORROW_WORDS = {"tomorrow", "tmrw"}
@@ -45,12 +50,14 @@ PARSO_WORDS = {"parso", "parson", "parsoon", "परसों"}  # two days eith
 NUMBER_WORDS = {
     "one": 1, "a": 1, "an": 1, "ek": 1, "two": 2, "do": 2, "three": 3, "teen": 3,
     "four": 4, "char": 4, "five": 5, "paanch": 5, "panch": 5, "six": 6, "chhe": 6,
-    "seven": 7, "saat": 7,
+    "seven": 7, "saat": 7, "eight": 8, "aath": 8, "nine": 9, "nau": 9, "ten": 10, "das": 10,
 }
 
 
 def _clean(phrase: str) -> str:
-    text = phrase.strip().lower()
+    text = phrase.strip().lower().replace("’", "'")
+    text = re.sub(r"\b(at )?\d{1,2}([:.]\d{2})? ?(am|pm|a\.m\.?|p\.m\.?|baje|o'clock)(?!\w)", " ", text)
+    text = re.sub(r"\bat \d{1,2}([:.]\d{2})?(?!\w)", " ", text)
     text = re.sub(r"[,.!?।]", " ", text)
     text = re.sub(r"\blast night\b", "yesterday", text)
     text = re.sub(r"\b(on|ko|wala|waala|wale|ke din|the|is|this|coming|next|last|pichle|agle|aane wale)\b", " ", text)
@@ -115,6 +122,19 @@ def resolve_when(phrase: Optional[str], today: date, tense: Optional[str] = None
     if text == "day before yesterday":
         return today - timedelta(days=2)
 
+    # "Monday next week", "agle hafte Monday": the week matters, so look before "next" is dropped.
+    m = re.search(r"\b(next|agle|last|pichle) (?:week|hafte|hafta)\b", raw)
+    if m:
+        rest = _clean(raw.replace(m.group(), " "))
+        if rest not in WEEKDAYS:
+            return None
+        monday = today - timedelta(days=today.weekday())
+        weeks = 1 if m.group(1) in ("next", "agle") else -1
+        return monday + timedelta(days=7 * weeks + WEEKDAYS[rest])
+
+    if text in FIXED_DAYS:
+        return _day_month(*FIXED_DAYS[text], today, tense)
+
     if text in WEEKDAYS:
         return _weekday(WEEKDAYS[text], today, tense)
 
@@ -126,35 +146,101 @@ def resolve_when(phrase: Optional[str], today: date, tense: Optional[str] = None
             return today - timedelta(days=n)
         return today + timedelta(days=n)
 
+    # "in 2 weeks", "a week ago", "do hafte baad"
+    m = re.fullmatch(r"(?:in |after )?(\w+) (?:weeks?|hafte|hafta) ?(later|baad|bad|mein|me|ago|pehle|pahle)?", text)
+    if m and (m.group(1).isdigit() or m.group(1) in NUMBER_WORDS) and (m.group(2) or text.startswith(("in ", "after "))):
+        n = 7 * (int(m.group(1)) if m.group(1).isdigit() else NUMBER_WORDS[m.group(1)])
+        return today + timedelta(days=-n if m.group(2) in ("ago", "pehle", "pahle") else n)
+
+    # "5 january 2027", "january 5 2027"
+    m = re.fullmatch(r"(\d{1,2})(?:st|nd|rd|th)? (?:of )?(\S+) (\d{4})", text)
+    if m and m.group(2) in MONTHS:
+        return _exact(int(m.group(3)), MONTHS[m.group(2)], int(m.group(1)))
+    m = re.fullmatch(r"(\S+) (\d{1,2})(?:st|nd|rd|th)? (\d{4})", text)
+    if m and m.group(1) in MONTHS:
+        return _exact(int(m.group(3)), MONTHS[m.group(1)], int(m.group(2)))
+
     # "29 dec", "29th december", "29 tarikh", "29 tareekh", "dec 29", "29/12", "29-12"
-    m = re.fullmatch(r"(\d{1,2})(?:st|nd|rd|th)? (?:of )?([a-z]+)", text)
+    m = re.fullmatch(r"(\d{1,2})(?:st|nd|rd|th)? (?:of )?(\S+)", text)
     if m and m.group(2) in MONTHS:
         return _day_month(int(m.group(1)), MONTHS[m.group(2)], today, tense)
-    m = re.fullmatch(r"([a-z]+) (\d{1,2})(?:st|nd|rd|th)?", text)
+    m = re.fullmatch(r"(\S+) (\d{1,2})(?:st|nd|rd|th)?", text)
     if m and m.group(1) in MONTHS:
         return _day_month(int(m.group(2)), MONTHS[m.group(1)], today, tense)
-    m = re.fullmatch(r"(\d{1,2})(?:st|nd|rd|th)? (?:tarikh|tareekh|tariq|तारीख)", text)
+    m = re.fullmatch(r"(\d{1,2})(?:st|nd|rd|th)? (?:tarikh|tareekh|tariq|तारीख)", text) or re.fullmatch(r"(\d{1,2})(?:st|nd|rd|th)", text)
     if m:
         return _nearest_day_of_month(int(m.group(1)), today, tense)
-    m = re.fullmatch(r"(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?", text)
+    m = re.fullmatch(r"(\d{1,2})([/ -])(\d{1,2})\2(\d{4})", text)  # "12.01.2027" has lost its dots
+    if m:
+        return _exact(int(m.group(4)), int(m.group(3)), int(m.group(1)))
+    m = re.fullmatch(r"(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2}))?", text)
     if m:
         day, month = int(m.group(1)), int(m.group(2))
         if m.group(3):
-            year = int(m.group(3))
-            year = year + 2000 if year < 100 else year
-            try:
-                return date(year, month, day)
-            except ValueError:
-                return None
+            return _exact(2000 + int(m.group(3)), month, day)
         return _day_month(day, month, today, tense)
-    m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", raw)
+    m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", text)
     if m:
-        try:
-            return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-        except ValueError:
-            return None
+        return _exact(int(m.group(1)), int(m.group(2)), int(m.group(3)))
 
     return None  # unclear: "next week", "soon", "some day" ...
+
+
+def _exact(year: int, month: int, day: int) -> Optional[date]:
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+# In a whole sentence these are too easily something else: "Nani sat down", "twice a day".
+_NOT_ALONE = {"mon", "tue", "tues", "wed", "thu", "thurs", "fri", "sat", "sun"} | set(FIXED_DAYS)
+_NOT_THAT_DAY_BEFORE = {"before", "after", "until", "till", "by", "since", "every", "har"}
+_NOT_THAT_DAY_AFTER = {"tak", "se", "baad", "pehle", "onwards"}
+_MAX_PHRASE = 6
+
+
+def dates_in(text: str, today: date, tense: Optional[str] = None) -> list[tuple[date, int, int]]:
+    """Every clear date phrase in a sentence, as (date, start, end)."""
+    words = [(m.group().strip(",.!?;:।\"“”()").lower(), m.start(), m.end()) for m in re.finditer(r"\S+", text)]
+    found, used = [], set()
+    for size in range(_MAX_PHRASE, 0, -1):
+        for i in range(len(words) - size + 1):
+            span = range(i, i + size)
+            if used & set(span):
+                continue
+            phrase = " ".join(words[k][0] for k in span)
+            before = words[i - 1][0] if i else ""
+            after = words[i + size][0] if i + size < len(words) else ""
+            day = resolve_when(phrase, today, tense)
+            if day is None or not _surely_a_date(phrase, after):
+                continue
+            used |= set(span)
+            two_after = words[i + size + 1][0] if i + size + 1 < len(words) else ""
+            limits = after in _NOT_THAT_DAY_AFTER or (after == "ke" and two_after in _NOT_THAT_DAY_AFTER)
+            if before in _NOT_THAT_DAY_BEFORE or limits:
+                continue  # "before Tuesday" is not Tuesday
+            found.append((day, words[i][1], words[i + size - 1][2]))
+    return found
+
+
+def _surely_a_date(phrase: str, after: str) -> bool:
+    text = _clean(phrase)
+    if text in _NOT_ALONE:
+        return False
+    if re.fullmatch(r"\d{1,2}-\d{1,2}", text):  # "10-12 people"
+        return False
+    if re.fullmatch(r"\d{1,2}(st|nd|rd|th)", text):  # "on the 15th", but not "on the 5th floor"
+        return phrase.startswith("on ") and after in {"", "at", "and", "for", "with", "to", "in", "ko"}
+    if re.search(r"\b(days?|din)$", text):  # "stayed two days" is a length of time
+        return phrase.startswith(("in ", "after "))
+    return True
+
+
+def find_when(text: str, today: date, tense: Optional[str] = None) -> Optional[date]:
+    """The one date a sentence mentions. None if there is no date, or more than one."""
+    days = {day for day, _start, _end in dates_in(text, today, tense)}
+    return days.pop() if len(days) == 1 else None
 
 
 def _nearest_day_of_month(day: int, today: date, tense: Optional[str]) -> Optional[date]:
