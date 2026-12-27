@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { CallLink, useCallSaved } from "../calling.jsx";
 import { Avatar, ErrorBox, Loading, formatDate, toneClass } from "../components.jsx";
+import { NextReason } from "../DemoBar.jsx";
 import { Icon } from "../icons.jsx";
 
 /** What to talk about: one follow-up, one happy memory and one easy question. */
@@ -73,7 +74,7 @@ export default function CallCardScreen({ personId }) {
     setFailed(null);
     setBusy("snooze");
     try {
-      const { snoozed_until } = await api.notToday(personId);
+      const { snoozed_until } = await api.notToday(card.person);
       if (aliveRef.current) setSnoozedUntil(snoozed_until);
     } catch (e) {
       if (aliveRef.current) setFailed({ message: e.message, retry: notToday });
@@ -130,6 +131,7 @@ export default function CallCardScreen({ personId }) {
         </p>
       )}
       {errorBox}
+      {person.sample && <NextReason />}
       {shown.length === 0 && (
         <p className="muted empty-note">
           Save a small moment after this call, and it will be here next time.

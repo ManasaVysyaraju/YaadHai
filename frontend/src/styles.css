@@ -2007,3 +2007,76 @@ li.privacy {
   padding: 0;
   list-style: none;
 }
+
+/* ---------- demo date: beside the chat button ---------- */
+
+.demo-bar {
+  position: fixed;
+  z-index: 11;
+  left: 14px;
+  right: 90px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 300px;
+  min-height: 60px;
+  padding: 6px 8px 6px 12px;
+  border: 2px solid var(--dark);
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 var(--dark);
+  background: #fff;
+  color: var(--dark);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.demo-bar > span {
+  margin-right: auto;
+  line-height: 1.2;
+}
+
+.demo-bar small {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.demo-bar .btn {
+  min-height: 44px;
+  padding: 4px 12px;
+  border-color: var(--dark);
+}
+
+.next-reason {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 2px dashed var(--line);
+  border-radius: 8px;
+}
+
+.next-reason .btn {
+  margin-top: 8px;
+}
+
+@media (min-width: 860px) {
+  .demo-bar {
+    left: 28px;
+    right: auto;
+    bottom: 28px;
+  }
+}
+
+/* ---------- one moment at a time ---------- */
+
+.moment-count {
+  margin: -6px 0 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.last-moment {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

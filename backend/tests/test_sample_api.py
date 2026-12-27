@@ -122,6 +122,21 @@ def test_other_visitors_are_not_affected(app, client):
     assert len(client.get("/api/people").json()) == 3
 
 
+def test_only_the_sample_family_is_marked(client):
+    client.post("/api/people", json={"name": "Dadi", "relation": "", "phone": "+91 90000 00004",
+                                     "call_gap_days": 3, "allowed_days": [0]})
+    read_call(client)
+    people = client.get("/api/people").json()
+    assert {p["name"]: p["sample"] for p in people} == {"Dadi": False, "Papa": True, "Mummy": True, "Nani": True}
+
+
+def test_the_day_after_the_checkup_the_reason_is_nani(client):
+    ids, job = read_call(client)
+    save(client, job["cards"])
+    nudge = client.get("/api/nudge/preview", params={"date": "2026-12-30"}).json()["nudge"]
+    assert nudge["person"]["id"] == ids["Nani"] and "check-up" in nudge["moment"]["text"]
+
+
 def test_sample_numbers_cannot_reach_anyone(client):
     read_call(client)
     assert all(p["phone"].startswith("+91 0") for p in client.get("/api/people").json())

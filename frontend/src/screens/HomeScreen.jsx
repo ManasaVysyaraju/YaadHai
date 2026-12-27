@@ -13,31 +13,8 @@ import {
 import { CallLink, useCallSaved } from "../calling.jsx";
 import HangingPhone from "../HangingPhone.jsx";
 import { Icon } from "../icons.jsx";
+import { reasonsToCall } from "../reasons.js";
 import { DateBlock } from "./CalendarScreen.jsx";
-
-/**
- * Reasons the phone can give. The nudge rules pick the first one; each ring
- * moves to the next person's latest moment. Sensitive moments are left out.
- */
-function reasonsToCall(people, nudge) {
-  const reasons = [];
-  if (nudge) {
-    reasons.push({
-      title: "Today's reason to call",
-      person: nudge.person,
-      momentId: nudge.moment?.id,
-      text: nudge.moment?.text ?? nudge.question,
-      isQuestion: !nudge.moment,
-      date: nudge.moment?.event_date,
-    });
-  }
-  for (const p of people) {
-    const m = p.latest_moment;
-    if (p.id === nudge?.person.id || !m || m.type === "sensitive") continue;
-    reasons.push({ title: "A little something from", person: p, momentId: m.id, text: m.text, date: m.event_date });
-  }
-  return reasons;
-}
 
 export default function HomeScreen() {
   const [data, setData] = useState(null);
@@ -51,11 +28,15 @@ export default function HomeScreen() {
       // People first: a new visitor's private session starts with this call.
       const people = await api.listPeople();
       if (!people.length) return setData({ people, reasons: [], events: [] });
-      const [{ nudge }, calendar] = await Promise.all([api.todaysNudge(), api.calendar()]);
+      const [{ nudge }, calendar, moments] = await Promise.all([
+        api.todaysNudge(),
+        api.calendar(),
+        api.listMoments(),
+      ]);
       people.sort((a, b) => a.next_nudge_date.localeCompare(b.next_nudge_date));
       setData({
         people,
-        reasons: reasonsToCall(people, nudge),
+        reasons: reasonsToCall(moments, nudge),
         events: calendar.filter((i) => i.kind === "event" && daysFromToday(i.date) >= 0).slice(0, 3),
       });
     } catch (e) {
@@ -206,8 +187,13 @@ function PersonCard({ person: p }) {
       </h3>
       {p.relation && p.relation !== p.name && <p className="person-relation">{p.relation}</p>}
       <p className="person-moment">
-        {m ? `${typeMeta(m.type).icon} ${m.text}` : "No moments yet. Tap to add one."}
+        {m
+          ? `${typeMeta(m.type).icon} ${m.text}`
+          : p.moment_count
+            ? "Tap to see what you saved."
+            : "No moments yet. Tap to add one."}
       </p>
+      {p.moment_count > 1 && <p className="moment-count">{p.moment_count} moments</p>}
       <NudgePill date={p.next_nudge_date} />
     </li>
   );

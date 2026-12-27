@@ -161,3 +161,27 @@ def test_requests_at_the_same_time_all_work(client):
     with ThreadPoolExecutor(8) as pool:
         codes = list(pool.map(lambda path: client.get(path).status_code, paths))
     assert codes == [200] * len(paths)
+
+
+def test_home_card_skips_sensitive_moments(client):
+    pid = client.post("/api/people", json=PAPA).json()["id"]
+    client.post(f"/api/people/{pid}/moments", json={"text": "Money trouble", "type": "sensitive"})
+    listed = client.get("/api/people").json()[0]
+    assert listed["latest_moment"] is None and listed["moment_count"] == 1
+    client.post(f"/api/people/{pid}/moments", json={"text": "Burnt the dosa", "type": "funny"})
+    client.post(f"/api/people/{pid}/moments", json={"text": "Lost his job", "type": "sensitive"})
+    assert client.get("/api/people").json()[0]["latest_moment"]["text"] == "Burnt the dosa"
+
+
+def test_calendar_call_has_the_last_moment_or_a_question(client):
+    pid = client.post("/api/people", json=PAPA).json()["id"]
+
+    def call():
+        items = client.get("/api/calendar", params={"today": "2026-12-28"}).json()
+        return next(i for i in items if i["kind"] == "call")
+
+    assert call()["last_moment"] is None and call()["question"].endswith("?")
+    for text, type_, day in [("Burnt the dosa", "funny", None), ("Money trouble", "sensitive", None),
+                             ("Birthday", "sweet", "2027-02-01")]:
+        client.post(f"/api/people/{pid}/moments", json={"text": text, "type": type_, "event_date": day})
+    assert call()["last_moment"]["text"] == "Burnt the dosa"

@@ -1,6 +1,7 @@
 // Calls our own backend only. The session cookie is sent automatically.
 
-import { todayISO } from "./components.jsx";
+import { realTodayISO, todayISO } from "./components.jsx";
+import { setDemoAvailable } from "./demoDay.js";
 
 export class ApiError extends Error {}
 
@@ -57,9 +58,18 @@ function fieldLabel(err) {
   return LABELS[field] || field || "a field";
 }
 
+/** The day to save for a call. Only the sample family may use the demo date. */
+export function savedDate(person) {
+  return person.sample ? todayISO() : realTodayISO();
+}
+
 export const api = {
   // "Today" is the visitor's own date, which can differ from the server's.
-  listPeople: () => request(`/api/people?today=${todayISO()}`),
+  listPeople: async () => {
+    const people = await request(`/api/people?today=${todayISO()}`);
+    setDemoAvailable(people.some((p) => p.sample));
+    return people;
+  },
   getPerson: (id) => request(`/api/people/${id}?today=${todayISO()}`),
   todaysNudge: () => request(`/api/nudge/preview?date=${todayISO()}`),
 
@@ -67,8 +77,8 @@ export const api = {
   callCard: (id) => request(`/api/people/${id}/card?today=${todayISO()}`),
   speakCard: (id) =>
     request(`/api/people/${id}/card/speech`, { method: "POST", body: JSON.stringify({ date: todayISO() }) }),
-  notToday: (id) =>
-    request(`/api/people/${id}/not-today`, { method: "POST", body: JSON.stringify({ date: todayISO() }) }),
+  notToday: (person) =>
+    request(`/api/people/${person.id}/not-today`, { method: "POST", body: JSON.stringify({ date: savedDate(person) }) }),
   // "Did you talk?" Yes. date is the day the Call button was tapped.
   called: (id, date, momentIds) =>
     request(`/api/people/${id}/called`, { method: "POST", body: JSON.stringify({ date, moment_ids: momentIds }) }),
@@ -99,8 +109,15 @@ export const api = {
   // The invented call. Returns { lines, people }; people is empty until it is read.
   sampleCall: () => request("/api/sample"),
   // Adds the sample family and reads the call. Returns { job_id, people }.
-  readSampleCall: () => request("/api/sample/call", { method: "POST", body: JSON.stringify({ date: todayISO() }) }),
-  removeSample: () => request("/api/sample", { method: "DELETE" }),
+  readSampleCall: async () => {
+    const started = await request("/api/sample/call", { method: "POST", body: JSON.stringify({ date: todayISO() }) });
+    setDemoAvailable(true);
+    return started;
+  },
+  removeSample: async () => {
+    await request("/api/sample", { method: "DELETE" });
+    setDemoAvailable(false);
+  },
   callStatus: (jobId) => request(`/api/notes/call/${jobId}`),
 
   // A saved card in another language. Returns { text }.

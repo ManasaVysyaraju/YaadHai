@@ -85,4 +85,5 @@ def _person_ref(row: sqlite3.Row) -> dict:
         "name": row["name"],
         "relation": row["relation"],
         "phone": row["phone"],
+        "sample": bool(row["sample"]),
     }

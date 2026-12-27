@@ -53,7 +53,7 @@ export default function CalendarScreen() {
   const [picked, setPicked] = useState(null);
   const [adding, setAdding] = useState(false);
   const [month, setMonth] = useState(() => {
-    const now = new Date();
+    const now = parseISO(todayISO());
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
 
@@ -224,6 +224,14 @@ function TimelineItem({ item }) {
             {item.ask_about.map((m) => (
               <p key={m.id}>Ask how it went: {m.text}</p>
             ))}
+            {item.ask_about.length === 0 &&
+              (item.last_moment ? (
+                <p className="last-moment">
+                  Last time: {typeMeta(item.last_moment.type).icon} {item.last_moment.text}
+                </p>
+              ) : (
+                <p>Ask: {item.question}</p>
+              ))}
           </>
         ) : (
           <p>

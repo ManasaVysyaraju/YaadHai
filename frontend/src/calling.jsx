@@ -2,8 +2,8 @@
 // Only this browser knows about the tap. It is cleared as soon as they answer.
 
 import { useEffect, useState } from "react";
-import { api } from "./api.js";
-import { ErrorBox, daysFromToday, go, telLink, todayISO } from "./components.jsx";
+import { api, savedDate } from "./api.js";
+import { ErrorBox, daysFromToday, go, realTodayISO, telLink } from "./components.jsx";
 
 const KEY = "yh-pending-call";
 const TAPPED = "yh:call-tapped";
@@ -20,7 +20,8 @@ function readPending() {
   } catch {
     // Use the copy in memory.
   }
-  return call && daysFromToday(call.date) > -FORGET_AFTER_DAYS ? call : null;
+  // By the real date: a demo date days ahead must not make a real call look old.
+  return call && daysFromToday(call.date, realTodayISO()) > -FORGET_AFTER_DAYS ? call : null;
 }
 
 function writePending(call) {
@@ -36,7 +37,7 @@ function writePending(call) {
 /** A Call button. momentIds are the moments on screen, so they are not repeated too soon. */
 export function CallLink({ person, momentIds = [], children, ...props }) {
   const tapped = () => {
-    writePending({ personId: person.id, name: person.name, date: todayISO(), momentIds });
+    writePending({ personId: person.id, name: person.name, date: savedDate(person), momentIds });
     window.dispatchEvent(new Event(TAPPED));
   };
   return (

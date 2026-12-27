@@ -84,6 +84,7 @@ def _person_out(row: sqlite3.Row, moments: list[rules.Moment], today: date, allo
         "name": row["name"],
         "relation": row["relation"],
         "phone": row["phone"],
+        "sample": bool(row["sample"]),
         "call_gap_days": row["call_gap_days"],
         "allowed_days": _days(row["allowed_days"]),
         "preferred_time": row["preferred_time"],
@@ -119,7 +120,9 @@ def list_people(
         mine = [m for m in moments if m["person_id"] == p["id"]]
         item = _person_out(p, rule_moments, day, allow)
         item["moment_count"] = len(mine)
-        item["latest_moment"] = _moment_out(mine[-1]) if mine else None
+        # Home can be seen by anyone nearby, so a sensitive moment never appears there.
+        shown = [m for m in mine if m["type"] != rules.SENSITIVE]
+        item["latest_moment"] = _moment_out(shown[-1]) if shown else None
         out.append(item)
     return out
 
@@ -234,7 +237,10 @@ def calendar(
     ]
     rule_moments = [_to_rule_moment(m) for m in moments]
     for p in people:
+        mine = [m for m in moments if m["person_id"] == p["id"] and m["type"] != rules.SENSITIVE]
         for call in rules.planned_calls(_to_rule_person(p), rule_moments, day, allow):
+            # The newest moment to bring up, leaving out events still to come by that day.
+            past = [m for m in mine if not m["event_date"] or m["event_date"] < call.date.isoformat()]
             items.append(
                 {
                     "kind": "call",
@@ -243,6 +249,8 @@ def calendar(
                     "time": p["preferred_time"],
                     "overdue": call.overdue,
                     "ask_about": [_moment_out(moment_by_id[i]) for i in call.moment_ids],
+                    "last_moment": _moment_out(past[-1]) if past else None,
+                    "question": rules.simple_question(call.date),
                 }
             )
     items.sort(key=lambda i: (i["date"], i["kind"] == "call", i["person"]["id"]))

@@ -1,3 +1,5 @@
+import { demoDay } from "./demoDay.js";
+
 export function go(path) {
   window.location.hash = path;
 }
@@ -90,8 +92,13 @@ export function toISO(day) {
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
 }
 
-export function todayISO() {
+export function realTodayISO() {
   return toISO(new Date());
+}
+
+/** The visitor's date, or the demo date while the sample family is being tried. */
+export function todayISO() {
+  return demoDay() ?? realTodayISO();
 }
 
 export function parseISO(iso) {
@@ -108,8 +115,8 @@ export function formatDate(iso) {
   });
 }
 
-export function daysFromToday(iso) {
-  return Math.round((parseISO(iso) - parseISO(todayISO())) / 86400000);
+export function daysFromToday(iso, today = todayISO()) {
+  return Math.round((parseISO(iso) - parseISO(today)) / 86400000);
 }
 
 /** "Call today", "Call tomorrow", "Call in 3 days" for the next nudge date. */

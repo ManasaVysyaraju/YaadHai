@@ -10,7 +10,7 @@ Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackath
 
 ## Try it without a recording
 
-On the home screen, tap **Try a sample call**. You hear an invented call between Meera and her Papa. Sarvam reads it live, usually in under half a minute, and turns it into cards for you to check. Keep them, and Papa's call card shows what to talk about next. One tap removes the sample family again.
+On the home screen, tap **Try a sample call**. You hear an invented call between Meera and her Papa. Sarvam reads it live, usually in under half a minute, and turns it into cards for you to check. Keep them, and Papa's call card shows what to talk about next. Then one button shows Home on the day after Nani's check-up, when she becomes the reason to call. That pretend date only changes what is saved for the sample family. One tap removes the family again.
 
 ## How it works
 

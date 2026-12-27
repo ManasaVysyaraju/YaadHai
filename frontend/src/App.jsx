@@ -7,6 +7,7 @@ import AddPersonScreen from "./screens/AddPersonScreen.jsx";
 import PersonScreen from "./screens/PersonScreen.jsx";
 import CallCardScreen from "./screens/CallCardScreen.jsx";
 import SampleCallScreen from "./screens/SampleCallScreen.jsx";
+import DemoBar, { useDemo } from "./DemoBar.jsx";
 import DidYouTalk from "./calling.jsx";
 import { Icon } from "./icons.jsx";
 
@@ -32,6 +33,7 @@ const TABS = [
 
 export default function App() {
   const route = useRoute();
+  const { day } = useDemo(); // a new demo date reloads the screen
   const [asking, setAsking] = useState(false);
   const [asked, setAsked] = useState(false); // once opened, the chat stays so nothing typed is lost
   const [saves, setSaves] = useState(0); // cards saved in the chat: reload the screen behind it
@@ -65,10 +67,11 @@ export default function App() {
 
   return (
     <div className="app">
-      <main key={`${route}-${saves}`} className="screen">
+      <main key={`${route}-${saves}-${day}`} className="screen">
         {screen}
       </main>
       <DidYouTalk />
+      <DemoBar locked={Boolean(personMatch) || route === "/add" || route === "/sample"} />
       <nav className="tabs" aria-label="Main">
         <a className="brand" href="#/">
           Yaad Hai?
