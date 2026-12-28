@@ -16,13 +16,14 @@ import { Icon } from "../icons.jsx";
 import MomentForm from "../MomentForm.jsx";
 import Recorder from "../capture/Recorder.jsx";
 import CallUpload from "../capture/CallUpload.jsx";
+import DocumentUpload from "../capture/DocumentUpload.jsx";
 import ReviewCards from "../capture/ReviewCards.jsx";
 import MomentCard, { LanguagePicker, savedLanguage } from "./MomentCard.jsx";
 
 export default function PersonScreen({ personId, recordNow = false }) {
   const [person, setPerson] = useState(null);
   const [loadError, setLoadError] = useState(null);
-  const [mode, setMode] = useState(recordNow ? "record" : null); // null | record | upload | review
+  const [mode, setMode] = useState(recordNow ? "record" : null); // null | record | upload | document | review
   const [drafts, setDrafts] = useState(null);
   const [people, setPeople] = useState([]);
   const [toast, setToast] = useState(null);
@@ -115,6 +116,13 @@ export default function PersonScreen({ personId, recordNow = false }) {
                 <small>A recording you made</small>
               </span>
             </button>
+            <button type="button" className="action wide-action" onClick={() => setMode("document")}>
+              <span className="action-icon" aria-hidden="true"><Icon name="document" /></span>
+              <span>
+                <strong>Add a photo or document</strong>
+                <small>An invitation, a medicine list, a ticket</small>
+              </span>
+            </button>
           </div>
           {toast && (
             <p className="toast" role="status">
@@ -132,6 +140,9 @@ export default function PersonScreen({ personId, recordNow = false }) {
       )}
       {mode === "upload" && (
         <CallUpload personId={person.id} name={person.name} onCards={showCards("call")} onCancel={closeCapture} />
+      )}
+      {mode === "document" && (
+        <DocumentUpload personId={person.id} name={person.name} onCards={showCards("document")} onCancel={closeCapture} />
       )}
       {mode === "review" && drafts && (
         <ReviewCards

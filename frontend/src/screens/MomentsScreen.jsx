@@ -6,6 +6,7 @@ import MomentCard, { LanguagePicker, savedLanguage } from "./MomentCard.jsx";
 const KINDS = {
   voice_note: { icon: "🎙️", label: "Voice note" },
   call: { icon: "📞", label: "Uploaded call" },
+  document: { icon: "📄", label: "Photo or document" },
   chat: { icon: "💬", label: "From the chat" },
   typed: { icon: "✏️", label: "Typed" },
 };

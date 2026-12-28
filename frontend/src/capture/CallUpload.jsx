@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { ErrorBox } from "../components.jsx";
 import { CallJobProgress, useCallJob } from "./useCallJob.jsx";
 
-function sizeLabel(bytes) {
+export function sizeLabel(bytes) {
   return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 }
 

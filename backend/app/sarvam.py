@@ -10,6 +10,9 @@ Docs checked Dec 25, 2026:
 Docs checked Dec 26, 2026:
   Dictate (clip):         https://docs.sarvam.ai/api-reference/dictate/clip
   Decisions (Prism):      https://docs.sarvam.ai/api-reference/decisions/systemone
+
+Docs checked Dec 28, 2026:
+  Document AI (Parse):    https://docs.sarvam.ai/doc-ai/parse/configuration
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 from typing import Sequence
 
@@ -34,6 +38,8 @@ SPEECH_VOICE = "shubh_enhi_ads"
 TRANSLATE_MODEL = "mayura:v1"
 DECISION_MODEL = "sarvam-prism"
 CALL_TIMEOUT_SECONDS = 15 * 60
+DOCUMENT_TIMEOUT_SECONDS = 4 * 60
+DOCUMENT_POLL_SECONDS = 1.5
 
 
 class SarvamError(Exception):
@@ -128,6 +134,55 @@ def transcribe_call(path: str, keyterms: Sequence[str] = ()) -> str:
         raise SarvamError("Something went wrong while Sarvam read the recording. Please try again.")
     finally:
         shutil.rmtree(out_dir, ignore_errors=True)
+
+
+def read_document(path: str, content_type: str) -> str:
+    """The words in a photo, PDF or Word file, with Sarvam Document AI. Tables come back as HTML."""
+    what = "your document"
+    jobs = f"{BASE}/doc-ai/v1/job"
+    headers = {"api-subscription-key": _key()}
+    # Several requests in a row: reconnect if one fails, so a blip does not lose the upload.
+    client = httpx.Client(headers=headers, transport=httpx.HTTPTransport(retries=3), timeout=30)
+    try:
+        with open(path, "rb") as f:
+            res = client.post(
+                f"{jobs}/parse",
+                files={"file": (Path(path).name, f, content_type)},
+                data={"output_format": "md", "content_type": "mixed"},  # printed and handwritten
+                timeout=120,
+            )
+        if res.status_code not in (200, 201, 202):
+            raise _http_error(res, what)
+        job = f"{jobs}/{res.json()['job_id']}"
+        deadline = time.monotonic() + DOCUMENT_TIMEOUT_SECONDS
+        while True:
+            res = client.get(f"{job}/status")
+            if res.status_code != 200:
+                raise _http_error(res, what)
+            status = res.json()["status"]
+            if status not in ("pending", "running"):
+                break
+            if time.monotonic() > deadline:
+                raise SarvamError("The document took too long to read. Try a shorter one.")
+            time.sleep(DOCUMENT_POLL_SECONDS)
+        if status not in ("completed", "partially_completed"):
+            raise SarvamError("Sarvam could not read that document. Try a clearer photo, or a file of up to 20 pages.")
+        res = client.get(f"{job}/results", timeout=60)
+        if res.status_code != 200:
+            raise _http_error(res, what)
+        blocks = [
+            block.get("text") or ""
+            for document in res.json()["documents"]
+            for page in document.get("pages") or []
+            for block in sorted(page.get("blocks") or [], key=lambda b: b.get("reading_order") or 0)
+        ]
+    except httpx.HTTPError:
+        raise SarvamError("Could not reach Sarvam to read your document. Please try again.")
+    except (AttributeError, KeyError, TypeError, ValueError):
+        raise SarvamError("Sarvam sent an answer the app could not read. Please try again.")
+    finally:
+        client.close()
+    return "\n".join(blocks).strip()
 
 
 def dictate(path: str, content_type: str, words: Sequence[str] = ()) -> str:

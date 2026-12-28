@@ -1071,6 +1071,13 @@ select:focus {
   transition: transform 0.15s ease;
 }
 
+.wide-action {
+  grid-column: 1 / -1;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  align-content: center;
+}
+
 .action:hover {
   transform: translateY(-3px);
 }
@@ -1642,6 +1649,20 @@ li.privacy {
   padding: 12px 14px;
   border-radius: 8px;
   background: var(--field);
+}
+
+.from-document {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--field);
+  font-size: 0.9rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.from-document strong {
+  display: block;
 }
 
 .review-list {

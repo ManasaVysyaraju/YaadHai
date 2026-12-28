@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from app import dates
 from app.dates import find_when, resolve_when
 from app.matching import match_person
 
@@ -134,3 +135,11 @@ def test_two_matches_is_unclear():
 ])
 def test_time_of_day_words_are_ignored(said, tense, expected):
     assert resolve_when(said, SAT, tense) == expected
+
+
+def test_a_weekday_next_to_a_full_date_is_one_date():
+    today = date(2026, 12, 28)
+    for words in ("Sunday, 14th February 2027", "14 February 2027 (Sunday)", "Sunday 14/02/2027", "Sunday, Feb 14"):
+        assert dates.resolve_when(words, today) == date(2027, 2, 14), words
+    assert dates.find_when("Shaadi Sunday, 14th February 2027 ko hai", today) == date(2027, 2, 14)
+    assert dates.find_when("Come on Sunday, 10-12 people", today) == date(2027, 1, 3)

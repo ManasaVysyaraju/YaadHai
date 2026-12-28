@@ -15,7 +15,7 @@ On the home screen, tap **Try a sample call**. You hear an invented call between
 ## How it works
 
 1. **Add a person.** Enter their name and phone number, how often you want to call, and which days suit you.
-2. **Say what happened.** After a call, talk for up to 30 seconds in any mix of languages. You can also type a moment, or upload a call recording you made.
+2. **Say what happened.** After a call, talk for up to 30 seconds in any mix of languages. You can also type a moment, upload a call recording you made, or add a photo or document.
 3. **Check the cards.** The app picks out the moments and puts each on a card, in the words that were said. You keep, edit or remove each one, and only the ones you keep are saved.
 4. **See when to call, and why.** The home screen shows a reason to call, and the calendar shows check-ups, birthdays and good days to call.
 5. **Call, then repeat.** The call card gives you things to talk about. After you tap Call, the app asks "Did you talk?" If you say yes, it plans the next call and offers a new voice note.
@@ -31,6 +31,13 @@ You get cards like these:
 | Papa ne phir se dosa jala diya and he blamed the pan. | Papa | 😄 Funny | Gives you a light way to start the next call |
 | Nani ka eye check-up Tuesday ko hai. | Nani | 📅 Follow-up | Goes on the calendar, with a call to ask about it the day after |
 
+A photo or document works too. Add a JPG, PNG, PDF or Word file, and say what to look for if you like, such as "only the tablets to buy". Without an instruction, the app picks what is useful:
+
+| You add | You get |
+| --- | --- |
+| A wedding card | A follow-up for each function, on its date |
+| A medicine sheet | One list of medicines to buy, and the next visit if it is written |
+
 There are two more types: 💛 Sweet, and 🤍 Sensitive for illness, money trouble or loss.
 
 *The families in this README are invented.*
@@ -41,7 +48,7 @@ There are two more types: 💛 Sweet, and 🤍 Sensitive for illness, money trou
 | --- | --- |
 | **Home** | Tap the hanging phone for a reason to call. Open a person, call them, or add someone new. |
 | **Call card** | See what to talk about: one follow-up, one happy memory and one easy question. Listen to it, call, or tap "Not today". |
-| **Person** | Record a note, upload a call or type a moment, and see everything saved about them. |
+| **Person** | Record a note, upload a call, add a photo or document, or type a moment, and see everything saved about them. |
 | **Moments** | A diary of every recording, upload and note by date and time, with a short summary for recordings and uploads. Filter it by person or type. Listen to a card, or read it in 10 Indian languages. |
 | **Calendar** | See what is coming up and when to call. Add a date yourself. |
 | **Ask** (floating button on every screen) | Chat about your saved moments by typing or speaking: "Who should I call today?" Tap the mic once and talk: it sends when you pause. Tell it something new and it makes a card for you to check, or say "Add Nani" and it fills in a form for you to save. |
@@ -52,6 +59,7 @@ There are two more types: 💛 Sweet, and 🤍 Sensitive for illness, money trou
 flowchart TD
     A[Voice note] -->|Saaras v4| T[Text]
     B[Call recording] -->|Saaras v4 Batch| T
+    P[Photo or document] -->|Document AI| T
     T -->|Sarvam 105B| D[Draft cards]
     D --> C[Plain code checks the quote, person and date]
     C -->|Sarvam Prism checks for sad moments| R{You review each card}
@@ -64,6 +72,7 @@ flowchart TD
 AI handles the language, and ordinary tested code makes the decisions:
 
 - **No invented facts.** Each card needs a quote from what you said. If the quote isn't in the transcript, the card is dropped.
+- **Documents.** Each card shows the lines it came from. If a card has a number that is not in those lines, or Prism finds a detail that is not in the document, the card uses the document's own words instead.
 - **Dates.** Code turns words like "Tuesday" into a date. If the day or the person is unclear, the app asks you.
 - **What to ask.** Sarvam 105B turns each saved moment into a line such as "Ask Papa if the pan is still to blame for the dosa." Prism checks it for made-up details. If it is doubtful, the app shows your own words instead.
 - **Next call.** This is your last call plus the gap you chose, moved to a day that suits you. If an event comes first, the call moves to the day after it.
@@ -78,6 +87,7 @@ The rules are in [`rules.py`](backend/app/rules.py), and the card checks are in 
 | --- | --- |
 | **Saaras v4**, codemix mode | Turns mixed-language voice notes into text |
 | **Saaras v4 Batch API** | Transcribes uploaded calls and separates the two speakers |
+| **Document AI** | Reads uploaded photos, PDFs and Word files |
 | **Sarvam 105B** | Finds the moments, labels their type, writes the short summaries, and answers in the chat |
 | **Bulbul v4 Flash** | Reads cards, the call card and chat answers aloud |
 | **Mayura v1** | Translates cards into 10 Indian languages |
@@ -88,6 +98,7 @@ The rules are in [`rules.py`](backend/app/rules.py), and the card checks are in 
 
 - The app never records calls. Before you upload a recording, you confirm that everyone on it agreed.
 - Audio is deleted right after transcription, even if a later step fails. Transcripts are not kept. Only the cards you keep, the time, and a short summary of those cards are saved.
+- An uploaded photo or document is deleted from our server as soon as it is read, and its text is not saved. Sarvam says it [keeps documents for up to 45 days](https://docs.sarvam.ai/doc-ai/resources/data-retention).
 - Chats are not saved. Saved phone numbers, and numbers you type in the chat, are never sent to Sarvam.
 - Each visitor has a private session and sees only their own family.
 - On the live site, names, phone numbers and saved moments are stored in a private [Turso](https://turso.tech) database. If you run the app yourself, they stay in a file on your computer unless you add Turso keys.
@@ -216,6 +227,8 @@ backend/
   app/rules.py       When to call and which moment to use
   app/notes.py       Turns text into checked draft cards
   app/notes_api.py   Voice notes, call uploads and saving approved cards
+  app/documents.py   Turns a photo or document into checked draft cards
+  app/documents_api.py  Photo and document uploads
   app/voice_api.py   Listen and translate
   app/chat_api.py    The Ask chat
   app/sample_api.py  The sample call and its invented family
@@ -227,7 +240,7 @@ frontend/
   src/screens/       Home, Moments, Calendar, Ask, Person, Add person, Call card
   src/screens/SampleCallScreen.jsx
   src/calling.jsx    Call buttons and "Did you talk?"
-  src/capture/       Recorder, call upload and card review
+  src/capture/       Recorder, call and document upload, and card review
   src/HangingPhone.jsx
 ```
 

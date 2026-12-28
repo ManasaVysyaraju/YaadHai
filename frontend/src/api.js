@@ -50,6 +50,7 @@ const LABELS = {
   person_id: "who it is about",
   cards: "the cards",
   summary: "the summary",
+  instruction: "what to look for",
   messages: "your message",
 };
 
@@ -113,6 +114,15 @@ export const api = {
     form.append("consent", consent ? "true" : "false");
     if (personId) form.append("person_id", String(personId));
     return request("/api/notes/call", { method: "POST", body: form });
+  },
+  // A photo or document, with what to look for (may be empty). Returns { job_id }.
+  uploadDocument: (file, personId, instruction) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    form.append("instruction", instruction);
+    form.append("today", todayISO());
+    if (personId) form.append("person_id", String(personId));
+    return request("/api/notes/document", { method: "POST", body: form });
   },
   // The invented call. Returns { lines, people }; people is empty until it is read.
   sampleCall: () => request("/api/sample"),

@@ -55,7 +55,7 @@ If there is nothing worth saving, return {"moments": []}."""
 # A safety net on top of the AI's label: these always make a card sensitive.
 SENSITIVE_WORDS = [
     r"died", r"death", r"passed away", r"funeral", r"cancer", r"surgery", r"operation",
-    r"admit", r"bharti", r"\bicu\b", r"accident", r"\bloan\b", r"\bdebt\b", r"\bfight\b", r"\bfought\b",
+    r"admit(?!\s+(card|one|two)\b)", r"bharti", r"\bicu\b", r"accident", r"\bloan\b", r"\bdebt\b", r"\bfight\b", r"\bfought\b",
     r"divorce", r"jhagda", r"jhagra", r"\bmaut\b", r"guzar", r"karz", r"udhaar", r"udhar",
     r"गुज़र", r"गुजर", r"मौत", r"झगड़ा", r"कर्ज", r"ऑपरेशन", r"एक्सीडेंट", r"अस्पताल में भर्ती",
 ]
@@ -165,7 +165,7 @@ def mark_sensitive(cards: list[dict], decide: Optional[Callable] = None) -> None
         return
     questions = {
         key: f'Is moment {key} ("{text}") sad or worrying, such as illness, injury, money trouble, '
-        "job loss, a fight, a break-up or a death? A routine check-up is not."
+        "job loss, a fight, a break-up or a death? A routine check-up or buying everyday medicines is not."
         for key, text in check.items()
     }
     try:

@@ -192,6 +192,12 @@ def resolve_when(phrase: Optional[str], today: date, tense: Optional[str] = None
     if m:
         return _exact(int(m.group(1)), int(m.group(2)), int(m.group(3)))
 
+    # "Sunday, 14th February 2027": the full date decides, not the weekday next to it.
+    words = re.sub(r"[()]", " ", text).split()
+    rest = [w for w in words if w not in WEEKDAYS]
+    if 0 < len(rest) < len(words) and any(w in MONTHS or re.search(r"\d{4}|/", w) for w in rest):
+        return resolve_when(" ".join(rest), today, tense)
+
     return None  # unclear: "next week", "soon", "some day" ...
 
 

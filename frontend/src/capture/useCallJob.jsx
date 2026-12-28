@@ -3,13 +3,15 @@ import { api } from "../api.js";
 
 const POLL_MS = 2000;
 const STAGES = {
-  uploading: "Sending the recording…",
+  uploading: "Sending the file…",
   transcribing: "Sarvam is listening to the call…",
   finding_moments: "Finding the moments…",
+  reading: "Sarvam is reading it…",
+  finding_details: "Picking out the details…",
 };
 
-/** Start reading a call, then wait for its cards. `begin` returns { job_id }. */
-export function useCallJob(onCards) {
+/** Start reading a call or document, then wait for its cards. `begin` returns { job_id }. */
+export function useCallJob(onCards, firstStage = "transcribing") {
   const [phase, setPhase] = useState("pick"); // pick | working | error
   const [stage, setStage] = useState("uploading");
   const [error, setError] = useState(null);
@@ -57,7 +59,7 @@ export function useCallJob(onCards) {
     try {
       const started = await begin();
       if (!aliveRef.current) return;
-      setStage("transcribing");
+      setStage(firstStage);
       poll(started.job_id, started);
     } catch (e) {
       fail(e.message);

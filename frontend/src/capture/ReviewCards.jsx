@@ -19,12 +19,14 @@ export default function ReviewCards({ drafts, transcript, source, recordedAt, pe
       person_said: d.person_said,
       date_unclear: d.date_unclear,
       when_said: d.when_said,
+      quote: d.quote,
     }))
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [showTranscript, setShowTranscript] = useState(false);
   const [summary, setSummary] = useState(null); // null until the cards are settled
+  const isDocument = source === "document";
   const isRecording = source === "voice_note" || source === "call";
 
   const update = (key, fields) =>
@@ -98,8 +100,9 @@ export default function ReviewCards({ drafts, transcript, source, recordedAt, pe
       <div className="capture">
         <h2>No moments found</h2>
         <p className="muted">
-          We couldn't find a moment to save in that. Try mentioning something specific, like
-          what someone cooked, said or is planning.
+          {isDocument
+            ? "We couldn't find anything to save in that. Try a clearer photo, or tell us what to look for."
+            : "We couldn't find a moment to save in that. Try mentioning something specific, like what someone cooked, said or is planning."}
         </p>
         {transcript && <p className="heard">We heard: “{transcript}”</p>}
         <button type="button" className="btn primary block" onClick={onCancel}>
@@ -194,6 +197,13 @@ export default function ReviewCards({ drafts, transcript, source, recordedAt, pe
                     aria-label="Card text"
                   />
 
+                  {isDocument && c.quote && (
+                    <p className="from-document">
+                      <strong>The document says</strong>
+                      {c.quote}
+                    </p>
+                  )}
+
                   <div className="type-chips small-chips" role="radiogroup" aria-label="Type of moment">
                     {MOMENT_TYPES.map((t) => (
                       <button
@@ -233,7 +243,7 @@ export default function ReviewCards({ drafts, transcript, source, recordedAt, pe
                     </label>
                     <label className={c.date_unclear && !c.event_date ? "ask" : ""}>
                       <span>
-                        {c.date_unclear ? `When? You said “${c.when_said}”` : "Date, if any"}
+                        {c.date_unclear ? `When? ${isDocument ? "It says" : "You said"} “${c.when_said}”` : "Date, if any"}
                       </span>
                       <input
                         type="date"

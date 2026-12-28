@@ -57,7 +57,7 @@ def _check_person(people: list[dict], person_id: Optional[int]) -> None:
         raise HTTPException(status_code=404, detail="Person not found.")
 
 
-def _save_upload(upload: UploadFile, folder: str, name: str, limit: int) -> str:
+def _save_upload(upload: UploadFile, folder: str, name: str, limit: int, what: str = "recording") -> str:
     """Stream the upload to disk, refusing files over the size limit."""
     path = os.path.join(folder, name)
     size = 0
@@ -65,10 +65,10 @@ def _save_upload(upload: UploadFile, folder: str, name: str, limit: int) -> str:
         while chunk := upload.file.read(1024 * 1024):
             size += len(chunk)
             if size > limit:
-                raise HTTPException(status_code=413, detail="That recording is too large.")
+                raise HTTPException(status_code=413, detail=f"That {what} is too large. The limit is {limit // (1024 * 1024)} MB.")
             out.write(chunk)
     if size == 0:
-        raise HTTPException(status_code=400, detail="The recording was empty. Please try again.")
+        raise HTTPException(status_code=400, detail=f"The {what} was empty. Please try again.")
     return path
 
 
@@ -197,6 +197,11 @@ def start_call_job(
     user_id: int, folder: str, path: str, people: list[dict], person_id: Optional[int], today: date
 ) -> str:
     """Read a call in the background. The job deletes `folder` when it is done with the audio."""
+    return start_job(user_id, _run_call_job, folder, path, people, person_id, today)
+
+
+def start_job(user_id: int, run, *args) -> str:
+    """Run `run(job_id, *args)` in the background. The browser asks for its progress below."""
     _clean_old_jobs()
     job_id = uuid.uuid4().hex
     with _jobs_lock:
@@ -209,7 +214,7 @@ def start_call_job(
             "recorded_at": now_utc().isoformat(),
             "created": time.time(),
         }
-    _start_thread(_run_call_job, job_id, folder, path, people, person_id, today)
+    _start_thread(run, job_id, *args)
     return job_id
 
 

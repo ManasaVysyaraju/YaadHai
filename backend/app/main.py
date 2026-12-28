@@ -19,6 +19,7 @@ from .calls_api import router as calls_router
 from .chat_api import router as chat_router
 from .db import get_db, init_db
 from .delete_api import router as delete_router
+from .documents_api import router as documents_router
 from .notes_api import router as notes_router
 from .records import add_record, records_by_id
 from .rows import _days, _moment_out, _owned_person, _person_ref, _to_rule_moment, _to_rule_person, _user_rows
@@ -36,6 +37,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Yaad Hai?", lifespan=lifespan)
 app.include_router(notes_router)
+app.include_router(documents_router)
 app.include_router(voice_router)
 app.include_router(chat_router)
 app.include_router(calls_router)

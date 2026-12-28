@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS records (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     kind       TEXT NOT NULL CHECK (kind IN ('voice_note', 'call', 'chat', 'typed')),
     created_at TEXT NOT NULL,              -- UTC, ISO
-    summary    TEXT                        -- approved by the user, from the cards they kept
+    summary    TEXT,                       -- approved by the user, from the cards they kept
+    from_document INTEGER NOT NULL DEFAULT 0  -- 1 for an uploaded photo or document (kind is then "typed")
 );
 
 CREATE TABLE IF NOT EXISTS moments (
@@ -111,6 +112,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE moments ADD COLUMN ask TEXT")
         if "record_id" not in moment_columns:
             conn.execute("ALTER TABLE moments ADD COLUMN record_id INTEGER REFERENCES records(id) ON DELETE SET NULL")
+        if "from_document" not in {c["name"] for c in conn.execute("PRAGMA table_info(records)")}:
+            conn.execute("ALTER TABLE records ADD COLUMN from_document INTEGER NOT NULL DEFAULT 0")
         if "sample" not in {c["name"] for c in conn.execute("PRAGMA table_info(people)")}:
             conn.execute("ALTER TABLE people ADD COLUMN sample INTEGER NOT NULL DEFAULT 0")
 

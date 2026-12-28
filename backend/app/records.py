@@ -1,7 +1,7 @@
 """Records: when moments were saved, and a short summary of the recording they came from.
 
-A voice note, a call upload, a chat message or a typed moment is one record. The audio
-and transcript are never kept. A summary is written only from the cards the user keeps.
+A voice note, a call upload, a document, a chat message or a typed moment is one record.
+The audio, transcript and document are never kept. A summary is written only from the cards the user keeps.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Literal, Optional
 
 from . import sarvam
 
-Kind = Literal["voice_note", "call", "chat", "typed"]
+Kind = Literal["voice_note", "call", "chat", "typed", "document"]
 SUMMARY_MAX = 300
 INVENTED_CHANCE = 0.3  # low on purpose: a made-up family detail is the worse mistake
 
@@ -48,15 +48,17 @@ def add_record(
 ) -> int:
     when = _when(recorded_at).astimezone(timezone.utc).isoformat(timespec="seconds")
     cur = conn.execute(
-        "INSERT INTO records (user_id, kind, created_at, summary) VALUES (?, ?, ?, ?)",
-        (user_id, kind, when, (summary or "").strip() or None),
+        "INSERT INTO records (user_id, kind, created_at, summary, from_document) VALUES (?, ?, ?, ?, ?)",
+        # Older databases only allow the first four kinds, so a document has its own column.
+        (user_id, "typed" if kind == "document" else kind, when, (summary or "").strip() or None, kind == "document"),
     )
     return cur.lastrowid
 
 
 def records_by_id(conn: sqlite3.Connection, user_id: int) -> dict[int, dict]:
     rows = conn.execute(
-        "SELECT id, kind, created_at, summary FROM records WHERE user_id = ?", (user_id,)
+        "SELECT id, CASE WHEN from_document THEN 'document' ELSE kind END AS kind, created_at, summary "
+        "FROM records WHERE user_id = ?", (user_id,)
     ).fetchall()
     return {r["id"]: dict(r) for r in rows}
 
