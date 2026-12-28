@@ -83,6 +83,14 @@ export const api = {
   called: (id, date, momentIds) =>
     request(`/api/people/${id}/called`, { method: "POST", body: JSON.stringify({ date, moment_ids: momentIds }) }),
 
+  deleteMoment: (id) => request(`/api/moments/${id}`, { method: "DELETE" }),
+  // Also removes their moments and calls.
+  deletePerson: (id) => request(`/api/people/${id}`, { method: "DELETE" }),
+  deleteEverything: async () => {
+    await request("/api/everything", { method: "DELETE" });
+    setDemoAvailable(false);
+  },
+
   listMoments: () => request("/api/moments"),
   calendar: () => request(`/api/calendar?today=${todayISO()}`),
   addPerson: (data) => request("/api/people", { method: "POST", body: JSON.stringify(data) }),

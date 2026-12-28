@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { reasonsToCall } from "./reasons.js";
+import { askLine, reasonsToCall } from "./reasons.js";
 
 const papa = { id: 1, name: "Papa" };
 const nani = { id: 2, name: "Nani" };
@@ -25,4 +25,14 @@ test("sensitive moments and finished follow-ups never come up", () => {
 test("a nudge without a moment uses its question", () => {
   const nudge = { person: nani, moment: null, question: "What did you cook today?" };
   assert.deepEqual(texts(reasonsToCall([], nudge)), ["What did you cook today?"]);
+});
+
+test("the ask line is used, but not before the event has happened", () => {
+  const ask = "Ask Nani how the check-up went.";
+  const checkUp = moment(1, nani, "follow_up", { event_date: "2026-12-29", ask });
+  assert.equal(askLine(checkUp, "2026-12-27"), "m1");
+  assert.equal(askLine(checkUp, "2026-12-29"), "m1");
+  assert.equal(askLine(checkUp, "2026-12-30"), ask);
+  assert.equal(askLine(moment(3, papa, "funny", { event_date: "2026-12-30", ask }), "2026-12-30"), ask);
+  assert.equal(askLine(moment(2, papa, "funny", { ask: null }), "2026-12-30"), "m2");
 });

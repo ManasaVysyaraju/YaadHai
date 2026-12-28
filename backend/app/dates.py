@@ -67,6 +67,15 @@ def _clean(phrase: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# Words that only point at a date together with another word: "last Tuesday", but not "last laddoo".
+_POINTERS = {"last", "next", "this", "coming", "pichle", "agle", "the", "on", "ko"}
+
+
+def names_no_time(phrase: str) -> bool:
+    """True for a lone "last" or "next", which says nothing about when."""
+    return set(re.findall(r"\w+", phrase.lower())) <= _POINTERS
+
+
 def _weekday(day_index: int, today: date, tense: Optional[str]) -> date:
     if tense == PAST:
         back = (today.weekday() - day_index) % 7 or 7

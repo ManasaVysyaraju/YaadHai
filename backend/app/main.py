@@ -13,9 +13,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from . import rules
+from .asks import write_asks
+from .awake import keep_awake
 from .calls_api import router as calls_router
 from .chat_api import router as chat_router
 from .db import get_db, init_db
+from .delete_api import router as delete_router
 from .notes_api import router as notes_router
 from .records import add_record, records_by_id
 from .rows import _days, _moment_out, _owned_person, _person_ref, _to_rule_moment, _to_rule_person, _user_rows
@@ -27,6 +30,7 @@ from .voice_api import router as voice_router
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    keep_awake()
     yield
 
 
@@ -36,6 +40,7 @@ app.include_router(voice_router)
 app.include_router(chat_router)
 app.include_router(calls_router)
 app.include_router(sample_router)
+app.include_router(delete_router)
 
 
 # ---------- models ----------
@@ -110,7 +115,7 @@ def health():
 def list_people(
     today: Optional[date] = Query(default=None),
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     day = _today(today)
     people, moments, _nudges, allow = _user_rows(conn, user_id)
@@ -131,7 +136,7 @@ def list_people(
 def add_person(
     body: PersonIn,
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     cur = conn.execute(
         """INSERT INTO people (user_id, name, relation, phone, call_gap_days,
@@ -157,7 +162,7 @@ def get_person(
     person_id: int,
     today: Optional[date] = Query(default=None),
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     row = _owned_person(conn, user_id, person_id)
     moments = conn.execute(
@@ -177,18 +182,20 @@ def add_moment(
     person_id: int,
     body: MomentIn,
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
-    _owned_person(conn, user_id, person_id)
+    person = _owned_person(conn, user_id, person_id)
+    [ask] = write_asks([(person["name"], body.text, body.type)])  # before any write: this can take seconds
     # A typed moment is saved only when the user taps Save, which is their approval.
     cur = conn.execute(
-        "INSERT INTO moments (person_id, text, type, event_date, approved, record_id) VALUES (?, ?, ?, ?, 1, ?)",
+        "INSERT INTO moments (person_id, text, type, event_date, approved, record_id, ask) VALUES (?, ?, ?, ?, 1, ?, ?)",
         (
             person_id,
             body.text,
             body.type,
             body.event_date.isoformat() if body.event_date else None,
             add_record(conn, user_id, "typed"),
+            ask,
         ),
     )
     row = conn.execute("SELECT * FROM moments WHERE id = ?", (cur.lastrowid,)).fetchone()
@@ -198,7 +205,7 @@ def add_moment(
 @app.get("/api/moments")
 def list_moments(
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     """Every saved moment across the visitor's people, newest first, with the record it came from."""
     people, moments, _nudges, _allow = _user_rows(conn, user_id)
@@ -218,7 +225,7 @@ def list_moments(
 def calendar(
     today: Optional[date] = Query(default=None),
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     """Dated moments, and the days to call that follow from the nudge rules."""
     day = _today(today)
@@ -261,7 +268,7 @@ def calendar(
 def preview_nudge(
     date_: Optional[date] = Query(default=None, alias="date"),
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     """Run the nudge rules for any day. Read-only: nothing is sent or saved."""
     day = _today(date_)

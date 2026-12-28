@@ -7,9 +7,11 @@ import {
   NudgePill,
   daysSummary,
   formatTime,
+  go,
   toneClass,
 } from "../components.jsx";
-import { CallLink, useCallSaved } from "../calling.jsx";
+import { CallLink, forgetCall, useCallSaved } from "../calling.jsx";
+import RemoveButton from "../RemoveButton.jsx";
 import { Icon } from "../icons.jsx";
 import MomentForm from "../MomentForm.jsx";
 import Recorder from "../capture/Recorder.jsx";
@@ -155,13 +157,24 @@ export default function PersonScreen({ personId, recordNow = false }) {
       ) : (
         <ul className="moments">
           {person.moments.map((m) => (
-            <MomentCard key={`${m.id}-${language}`} moment={m} language={language} />
+            <MomentCard key={`${m.id}-${language}`} moment={m} language={language} onRemoved={load} />
           ))}
           <li className="privacy">
             🔒 When you listen to or translate a card, its text is sent to Sarvam. The audio and
             translation are not saved.
           </li>
         </ul>
+      )}
+      {mode === null && (
+        <RemoveButton
+          label={`Delete ${person.name}`}
+          question={`Delete ${person.name} and everything saved about them? This cannot be undone.`}
+          onRemove={async () => {
+            await api.deletePerson(person.id);
+            forgetCall(person.id);
+            go("/");
+          }}
+        />
       )}
     </section>
   );

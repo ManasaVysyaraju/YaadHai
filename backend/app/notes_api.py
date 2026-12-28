@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field, field_validator
 
 from . import notes, sarvam
+from .asks import write_asks
 from .db import get_db
 from .records import SUMMARY_MAX, Kind, add_record, now_utc, summarize
 from .sessions import current_user_id
@@ -88,7 +89,7 @@ def voice_note(
     person_id: Optional[int] = Form(default=None),
     today: Optional[date] = Form(default=None),
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     people = _people(conn, user_id)
     _check_person(people, person_id)
@@ -166,7 +167,7 @@ def upload_call(
     person_id: Optional[int] = Form(default=None),
     today: Optional[date] = Form(default=None),
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     if not consent:
         raise HTTPException(
@@ -262,7 +263,7 @@ def _names(conn: sqlite3.Connection, user_id: int, cards: list[CardIn]) -> dict[
 def summary(
     body: KeptCardsIn,
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     """A short summary of the cards the user is keeping, for them to check. Saves nothing."""
     names = _names(conn, user_id, body.cards)
@@ -276,16 +277,18 @@ def summary(
 def approve_cards(
     body: CardsIn,
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     """Save only the cards the user kept, as one record with its time and approved summary."""
-    _names(conn, user_id, body.cards)
+    names = _names(conn, user_id, body.cards)
+    # Before any write: this can take a few seconds.
+    asks = write_asks([(names[c.person_id], c.text, c.type) for c in body.cards])
     record_id = add_record(conn, user_id, body.source, body.recorded_at, body.summary)
     saved = []
-    for c in body.cards:
+    for c, ask in zip(body.cards, asks):
         cur = conn.execute(
-            "INSERT INTO moments (person_id, text, type, event_date, approved, record_id) VALUES (?, ?, ?, ?, 1, ?)",
-            (c.person_id, c.text, c.type, c.event_date.isoformat() if c.event_date else None, record_id),
+            "INSERT INTO moments (person_id, text, type, event_date, approved, record_id, ask) VALUES (?, ?, ?, ?, 1, ?, ?)",
+            (c.person_id, c.text, c.type, c.event_date.isoformat() if c.event_date else None, record_id, ask),
         )
         saved.append(cur.lastrowid)
     return {"saved": len(saved)}

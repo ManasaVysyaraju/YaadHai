@@ -41,7 +41,7 @@ def spoken(monkeypatch):
         calls.append((text, language))
         return b"mp3"
 
-    monkeypatch.setattr(sarvam, "translate", lambda text, language: f"[{language}] {text}")
+    monkeypatch.setattr(sarvam, "translate", lambda text, language, names=(): f"[{language}] {text}")
     monkeypatch.setattr(sarvam, "speak", speak)
     return calls
 

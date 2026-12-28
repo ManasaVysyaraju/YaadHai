@@ -1,7 +1,7 @@
 """The call card, "Not today", and "Did you talk?" after a call.
 
-The rules pick what goes on the card. Moments are shown in the words the user
-approved, so nothing here is written by AI.
+The rules pick what goes on the card. Each moment shows its "Ask Papa..." line,
+written and checked when it was saved, with the words the user approved below it.
 """
 
 from __future__ import annotations
@@ -49,10 +49,16 @@ def get_card(
     person_id: int,
     today: Optional[date] = Query(default=None),
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     """Read-only: opening the card does not use up its moments."""
     return _card(conn, user_id, person_id, today or date.today())
+
+
+def _line(moment: dict, today: date) -> str:
+    """What to ask. Before an event it is too early to ask how it went, so the moment itself is used."""
+    early = moment["type"] == rules.FOLLOW_UP and moment["event_date"] and moment["event_date"] >= today.isoformat()
+    return moment["text"] if early or not moment["ask"] else moment["ask"]
 
 
 @router.post("/card/speech")
@@ -60,11 +66,11 @@ def speak_card(
     person_id: int,
     body: DayIn,
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
-    """Read the card aloud with Bulbul: the same words that are on screen. Nothing is saved."""
+    """Read the card aloud with Bulbul: the main words on screen. Nothing is saved."""
     card = _card(conn, user_id, person_id, body.date)
-    parts = [m["text"] for m in (card["follow_up"], card["happy_memory"]) if m]
+    parts = [_line(m, body.date) for m in (card["follow_up"], card["happy_memory"]) if m]
     text = "\n".join([*parts, card["question"]])
     try:
         audio = sarvam.speak(text, _voice_language(text))
@@ -93,7 +99,7 @@ def not_today(
     person_id: int,
     body: DayIn,
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     row = _owned_person(conn, user_id, person_id)
     until = _snooze(conn, row, body.date)
@@ -106,7 +112,7 @@ def called(
     person_id: int,
     body: CalledIn,
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     """ "Did you talk?" answered yes. Safe to send twice."""
     row = _owned_person(conn, user_id, person_id)

@@ -27,7 +27,7 @@ LINES = [
     ("Meera", "Haan Papa, kha liya. Aap batao, ghar pe sab kaisa hai?"),
     ("Papa", "Sab badhiya. Bas aaj subah maine phir dosa jala diya. Tawa hi kharab hai, main kya karun!"),
     ("Meera", "Papa, har baar tawa ki galti hoti hai kya? Haha."),
-    ("Papa", "Arre sach mein! Aur sun, Nani ka eye check-up Tuesday ko hai. Yaad se unko phone karna."),
+    ("Papa", "Arre sach mein! Aur sun, Nani ki aankhon ka check-up Tuesday ko hai. Yaad se unko phone karna."),
     ("Meera", "Haan pakka, Tuesday ke baad unse poochungi kaisa raha."),
     ("Papa", "Aur tumhari mummy ne tumhare liye last laddoo bacha ke rakha hai. Kisi ko chhoone nahi de rahi."),
     ("Meera", "Aww, Mummy ko bolna main jaldi aaungi. Chalo Papa, abhi meeting hai, baad mein baat karte hain."),

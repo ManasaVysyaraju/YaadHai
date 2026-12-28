@@ -141,7 +141,7 @@ export default function MomentsScreen() {
                     )}
                     <ul className="moments wall">
                       {list.map((m) => (
-                        <MomentCard key={`${m.id}-${language}`} moment={m} language={language} person={m.person} />
+                        <MomentCard key={`${m.id}-${language}`} moment={m} language={language} person={m.person} onRemoved={load} />
                       ))}
                     </ul>
                   </article>

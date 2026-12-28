@@ -50,29 +50,27 @@ def _owned_person(conn: sqlite3.Connection, user_id: int, person_id: int) -> sql
 
 
 def _user_rows(conn: sqlite3.Connection, user_id: int):
-    people = conn.execute(
-        "SELECT * FROM people WHERE user_id = ? ORDER BY id", (user_id,)
-    ).fetchall()
-    moments = conn.execute(
+    queries = [
+        "SELECT * FROM people WHERE user_id = ? ORDER BY id",
         """SELECT m.* FROM moments m JOIN people p ON p.id = m.person_id
            WHERE p.user_id = ? AND m.approved = 1 ORDER BY m.id""",
-        (user_id,),
-    ).fetchall()
-    nudges = conn.execute(
         """SELECT n.* FROM nudges n JOIN people p ON p.id = n.person_id
            WHERE p.user_id = ? ORDER BY n.id""",
-        (user_id,),
-    ).fetchall()
-    allow = conn.execute(
-        "SELECT allow_sensitive FROM users WHERE id = ?", (user_id,)
-    ).fetchone()["allow_sensitive"]
-    return people, moments, nudges, bool(allow)
+        "SELECT allow_sensitive FROM users WHERE id = ?",
+    ]
+    if hasattr(conn, "execute_all"):  # Turso: one trip over the internet instead of four
+        results = conn.execute_all([(q, (user_id,)) for q in queries])
+    else:
+        results = [conn.execute(q, (user_id,)) for q in queries]
+    people, moments, nudges, users = (r.fetchall() for r in results)
+    return people, moments, nudges, bool(users[0]["allow_sensitive"])
 
 
 def _moment_out(row: sqlite3.Row) -> dict:
     return {
         "id": row["id"],
         "text": row["text"],
+        "ask": row["ask"],
         "type": row["type"],
         "event_date": row["event_date"],
         "last_used": row["last_used"],

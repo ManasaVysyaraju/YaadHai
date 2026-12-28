@@ -65,6 +65,7 @@ AI handles the language, and ordinary tested code makes the decisions:
 
 - **No invented facts.** Each card needs a quote from what you said. If the quote isn't in the transcript, the card is dropped.
 - **Dates.** Code turns words like "Tuesday" into a date. If the day or the person is unclear, the app asks you.
+- **What to ask.** Sarvam 105B turns each saved moment into a line such as "Ask Papa if the pan is still to blame for the dosa." Prism checks it for made-up details. If it is doubtful, the app shows your own words instead.
 - **Next call.** This is your last call plus the gap you chose, moved to a day that suits you. If an event comes first, the call moves to the day after it.
 - **Chat answers.** Code works out the dates and today's pick, and Sarvam 105B puts them into words. Sarvam Prism then checks the answer against your saved moments. If it looks made up, the app tries once more, then says it isn't sure. If Prism can't be reached, the answer is shown without this check.
 - **Sensitive moments.** The AI's label, a word list and Sarvam Prism each look for them, and any one is enough. They are kept out of the chat and are never used for a playful nudge, and are left out of reasons to call by default.
@@ -89,6 +90,8 @@ The rules are in [`rules.py`](backend/app/rules.py), and the card checks are in 
 - Audio is deleted right after transcription, even if a later step fails. Transcripts are not kept. Only the cards you keep, the time, and a short summary of those cards are saved.
 - Chats are not saved. Saved phone numbers, and numbers you type in the chat, are never sent to Sarvam.
 - Each visitor has a private session and sees only their own family.
+- On the live site, names, phone numbers and saved moments are stored in a private [Turso](https://turso.tech) database. If you run the app yourself, they stay in a file on your computer unless you add Turso keys.
+- You can delete one moment, one person, or everything you saved.
 - Sarvam processes your voice and text. Only the backend calls it, so your API key never reaches the browser.
 
 ## Set it up
@@ -228,7 +231,7 @@ frontend/
   src/HangingPhone.jsx
 ```
 
-Built with React and Vite, FastAPI and SQLite.
+Built with React and Vite, FastAPI and SQLite (hosted on Turso for the live site).
 
 ## What is built
 

@@ -13,3 +13,8 @@ services:
       # Typed into Render's dashboard, never stored in git.
       - key: SARVAM_API_KEY
         sync: false
+      # Render's free disk is wiped on every restart, so data lives in Turso.
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_TOKEN
+        sync: false

@@ -2080,3 +2080,26 @@ li.privacy {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+.call-card .moment-saved {
+  width: 100%;
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 0.95rem;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+
+.confirm-remove {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  margin: 8px 0;
+}
+
+.confirm-remove p {
+  width: 100%;
+  margin: 0;
+}

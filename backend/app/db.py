@@ -1,4 +1,7 @@
-"""SQLite storage. Tables follow PLAN.md, "Data to store"."""
+"""Storage: a local SQLite file, or a Turso database when its keys are set.
+
+Tables follow PLAN.md, "Data to store".
+"""
 
 from __future__ import annotations
 
@@ -8,6 +11,8 @@ from pathlib import Path
 from typing import Iterator
 
 from dotenv import load_dotenv
+
+from . import turso
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BACKEND_DIR.parent / ".env")
@@ -55,7 +60,8 @@ CREATE TABLE IF NOT EXISTS moments (
     event_date TEXT,
     approved   INTEGER NOT NULL DEFAULT 0,
     last_used  TEXT,
-    record_id  INTEGER REFERENCES records(id) ON DELETE SET NULL  -- empty for moments saved before Dec 27
+    record_id  INTEGER REFERENCES records(id) ON DELETE SET NULL,  -- empty for moments saved before Dec 27
+    ask        TEXT                        -- "Ask Papa...", or empty to show the text
 );
 
 CREATE TABLE IF NOT EXISTS nudges (
@@ -81,7 +87,13 @@ def database_path() -> str:
     return os.environ.get("DATABASE_PATH") or str(BACKEND_DIR / "yaadhai.db")
 
 
-def connect() -> sqlite3.Connection:
+def connect() -> sqlite3.Connection | turso.Connection:
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if url:
+        token = os.environ.get("AUTH_TOKEN", "").strip()
+        if not token:
+            raise RuntimeError("DATABASE_URL is set, but AUTH_TOKEN is missing.")
+        return turso.connect(url, token)  # foreign keys are always on there
     # FastAPI may open, use and close one request's connection on different worker
     # threads. That is safe here: a connection is never shared between requests.
     conn = sqlite3.connect(database_path(), check_same_thread=False)
@@ -94,14 +106,20 @@ def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
         # Databases made before records existed: add the column and keep every moment.
-        if "record_id" not in {c["name"] for c in conn.execute("PRAGMA table_info(moments)")}:
+        moment_columns = {c["name"] for c in conn.execute("PRAGMA table_info(moments)")}
+        if "ask" not in moment_columns:
+            conn.execute("ALTER TABLE moments ADD COLUMN ask TEXT")
+        if "record_id" not in moment_columns:
             conn.execute("ALTER TABLE moments ADD COLUMN record_id INTEGER REFERENCES records(id) ON DELETE SET NULL")
         if "sample" not in {c["name"] for c in conn.execute("PRAGMA table_info(people)")}:
             conn.execute("ALTER TABLE people ADD COLUMN sample INTEGER NOT NULL DEFAULT 0")
 
 
 def get_db() -> Iterator[sqlite3.Connection]:
-    """FastAPI dependency: one connection per request, committed on success."""
+    """FastAPI dependency: one connection per request, committed on success.
+
+    Always use it with scope="function", so the save is final before the visitor hears "saved".
+    """
     conn = connect()
     try:
         yield conn

@@ -43,7 +43,7 @@ def _family(conn: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
 
 
 @router.get("")
-def sample(user_id: int = Depends(current_user_id), conn: sqlite3.Connection = Depends(get_db)):
+def sample(user_id: int = Depends(current_user_id), conn: sqlite3.Connection = Depends(get_db, scope="function")):
     """The words of the call, and the sample family if this visitor already has it."""
     return {
         "lines": [{"who": who, "text": text} for who, text in sample_call.LINES],
@@ -63,7 +63,7 @@ def audio():
 def read_sample_call(
     body: DayIn,
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     """Add the sample family once, then read the call exactly like an upload."""
     try:
@@ -93,14 +93,14 @@ def read_sample_call(
 
 
 @router.delete("", status_code=204)
-def remove_sample(user_id: int = Depends(current_user_id), conn: sqlite3.Connection = Depends(get_db)):
+def remove_sample(user_id: int = Depends(current_user_id), conn: sqlite3.Connection = Depends(get_db, scope="function")):
     """Remove the sample family, its moments, and records that were only about it."""
     conn.execute(
-        """DELETE FROM records WHERE user_id = :user
+        """DELETE FROM records WHERE user_id = ?1
            AND id IN (SELECT m.record_id FROM moments m JOIN people p ON p.id = m.person_id
-                      WHERE p.user_id = :user AND p.sample = 1)
+                      WHERE p.user_id = ?1 AND p.sample = 1)
            AND id NOT IN (SELECT m.record_id FROM moments m JOIN people p ON p.id = m.person_id
-                          WHERE p.user_id = :user AND p.sample = 0 AND m.record_id IS NOT NULL)""",
-        {"user": user_id},
+                          WHERE p.user_id = ?1 AND p.sample = 0 AND m.record_id IS NOT NULL)""",
+        (user_id,),
     )
     conn.execute("DELETE FROM people WHERE user_id = ? AND sample = 1", (user_id,))

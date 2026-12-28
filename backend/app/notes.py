@@ -22,7 +22,7 @@ from typing import Callable, Literal, Optional
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from . import sarvam
-from .dates import find_when, resolve_when
+from .dates import find_when, names_no_time, resolve_when
 from .matching import match_person, spoken_forms
 
 MAX_CARDS = 8
@@ -240,6 +240,8 @@ def find_moments(
 
         if d.when and transcript.isascii() and not quote_in_transcript(d.when, transcript):
             d.when = None  # the AI guessed a date the user never said
+        if d.when and names_no_time(d.when):
+            d.when = None  # "the last laddoo" is not a date
         event_date = resolve_when(d.when, today, d.tense) or find_when(said, today, d.tense)
         moment_type = d.type
         if moment_type != "sensitive" and looks_sensitive(d.text, said):

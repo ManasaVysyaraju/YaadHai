@@ -18,6 +18,7 @@ import base64
 import binascii
 import json
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -196,7 +197,7 @@ def _call_text(result: dict) -> str:
 
 
 def chat(
-    messages: list[dict], max_tokens: int = 1500, what: str = "finding the moments"
+    messages: list[dict], max_tokens: int = 1500, what: str = "finding the moments", timeout: float = 90
 ) -> str:
     """One Sarvam 105B reply. Reasoning is off so the whole budget goes to the answer."""
     try:
@@ -210,7 +211,7 @@ def chat(
                 "temperature": 0.2,
                 "max_tokens": max_tokens,
             },
-            timeout=90,
+            timeout=timeout,
         )
     except httpx.HTTPError:
         raise SarvamError(f"Could not reach Sarvam for {what}. Please try again.")
@@ -222,14 +223,28 @@ def chat(
         raise SarvamError("Sarvam sent an answer the app could not read. Please try again.")
 
 
-def translate(text: str, language: str) -> str:
-    """Put a short card into another language with Mayura, in everyday words."""
+# What people call their family. Mayura turns "Papa" into "Dad" unless the word is marked.
+FAMILY_NAMES = (
+    "papa", "pitaji", "abba", "appa", "nanna", "baba", "mummy", "maa", "amma", "ammi", "aai",
+    "nani", "nana", "naniji", "nanaji", "dadi", "dada", "dadiji", "dadaji", "bhai", "bhaiya", "didi",
+)
+
+
+def _mark_names(text: str, names: Sequence[str]) -> str:
+    """Put @ before family names: Mayura then keeps the word as it is."""
+    words = sorted({n.strip() for n in (*FAMILY_NAMES, *names) if n.strip()}, key=len, reverse=True)
+    return re.sub(rf"(?<![\w@])({'|'.join(map(re.escape, words))})(?!\w)", r"@\1", text, flags=re.IGNORECASE)
+
+
+def translate(text: str, language: str, names: Sequence[str] = ()) -> str:
+    """Put a short card into another language with Mayura, in everyday words, keeping family names."""
+    marked = text if "@" in text else _mark_names(text, names)
     try:
         res = httpx.post(
             f"{BASE}/translate",
             headers={"api-subscription-key": _key()},
             json={
-                "input": text,
+                "input": marked,
                 "source_language_code": "auto",  # cards can mix languages
                 "target_language_code": language,
                 "model": TRANSLATE_MODEL,
@@ -245,6 +260,8 @@ def translate(text: str, language: str) -> str:
         translated = (res.json().get("translated_text") or "").strip()
     except (AttributeError, ValueError):
         translated = ""
+    if marked != text:
+        translated = re.sub(r"@\s*", "", translated)
     if not translated:
         raise SarvamError("Sarvam sent an empty translation. Please try again.")
     return translated

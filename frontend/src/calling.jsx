@@ -34,6 +34,14 @@ function writePending(call) {
   }
 }
 
+/** After deleting a person (or everyone), do not ask about a call with them. */
+export function forgetCall(personId = null) {
+  if (personId === null || readPending()?.personId === personId) {
+    writePending(null);
+    window.dispatchEvent(new Event(TAPPED));
+  }
+}
+
 /** A Call button. momentIds are the moments on screen, so they are not repeated too soon. */
 export function CallLink({ person, momentIds = [], children, ...props }) {
   const tapped = () => {

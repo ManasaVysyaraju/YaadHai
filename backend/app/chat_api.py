@@ -350,7 +350,7 @@ def _form_reply(drafts: list[dict], reply: str) -> str:
 def chat(
     body: ChatIn,
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     if body.messages[-1].role != "user":
         raise HTTPException(status_code=422, detail="Write a message first.")
@@ -398,7 +398,7 @@ def chat(
 def dictate(
     audio: UploadFile = File(...),
     user_id: int = Depends(current_user_id),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ):
     """A spoken question as text for the message box. The audio is deleted right after."""
     content_type = (audio.content_type or "").split(";")[0].strip().lower()

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import RemoveButton from "../RemoveButton.jsx";
 import { Avatar, ErrorBox, formatDate, typeMeta } from "../components.jsx";
 
 const STORAGE_KEY = "yh-card-language";
@@ -53,7 +54,7 @@ export function LanguagePicker({ value, onChange }) {
 let playing = null;
 
 /** A saved moment that can be heard, or shown in the chosen language. */
-export default function MomentCard({ moment, language, person }) {
+export default function MomentCard({ moment, language, person, onRemoved }) {
   const [translated, setTranslated] = useState(null);
   const [showTranslated, setShowTranslated] = useState(false);
   const [busy, setBusy] = useState(null); // null | "translate" | "speak"
@@ -177,6 +178,14 @@ export default function MomentCard({ moment, language, person }) {
                 : `Show in ${languageName}`}
           </button>
         )}
+        <RemoveButton
+          label="Delete"
+          question="Delete this moment? If its recording has a summary, that goes too."
+          onRemove={async () => {
+            await api.deleteMoment(moment.id);
+            onRemoved();
+          }}
+        />
       </div>
       {failed && <ErrorBox message={failed.message} onRetry={failed.retry} retryLabel="Try again" />}
     </li>

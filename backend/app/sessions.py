@@ -23,19 +23,7 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def current_user_id(
-    request: Request, response: Response, conn: sqlite3.Connection = Depends(get_db)
-) -> int:
-    token = request.cookies.get(COOKIE_NAME)
-    if token:
-        row = conn.execute(
-            "SELECT id FROM users WHERE session_token_hash = ?", (_hash(token),)
-        ).fetchone()
-        if row:
-            return row["id"]
-
-    token = secrets.token_urlsafe(32)
-    cur = conn.execute("INSERT INTO users (session_token_hash) VALUES (?)", (_hash(token),))
+def _remember(response: Response, token: str) -> None:
     response.set_cookie(
         COOKIE_NAME,
         token,
@@ -44,4 +32,22 @@ def current_user_id(
         samesite="lax",
         secure=os.environ.get("COOKIE_SECURE", "false").lower() == "true",
     )
+
+
+def current_user_id(
+    request: Request, response: Response, conn: sqlite3.Connection = Depends(get_db, scope="function")
+) -> int:
+    token = request.cookies.get(COOKIE_NAME)
+    if token:
+        row = conn.execute(
+            "SELECT id FROM users WHERE session_token_hash = ?", (_hash(token),)
+        ).fetchone()
+        if row:
+            _remember(response, token)  # the 180 days start again with every visit
+            return row["id"]
+
+    token = secrets.token_urlsafe(32)
+    cur = conn.execute("INSERT INTO users (session_token_hash) VALUES (?)", (_hash(token),))
+    conn.commit()  # do not hold a write open while a slow Sarvam call runs
+    _remember(response, token)
     return cur.lastrowid

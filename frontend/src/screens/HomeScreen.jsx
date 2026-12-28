@@ -7,10 +7,12 @@ import {
   NudgePill,
   daysFromToday,
   formatDate,
+  todayISO,
   toneClass,
   typeMeta,
 } from "../components.jsx";
-import { CallLink, useCallSaved } from "../calling.jsx";
+import { CallLink, forgetCall, useCallSaved } from "../calling.jsx";
+import RemoveButton from "../RemoveButton.jsx";
 import HangingPhone from "../HangingPhone.jsx";
 import { Icon } from "../icons.jsx";
 import { reasonsToCall } from "../reasons.js";
@@ -36,7 +38,7 @@ export default function HomeScreen() {
       people.sort((a, b) => a.next_nudge_date.localeCompare(b.next_nudge_date));
       setData({
         people,
-        reasons: reasonsToCall(moments, nudge),
+        reasons: reasonsToCall(moments, nudge, todayISO()),
         events: calendar.filter((i) => i.kind === "event" && daysFromToday(i.date) >= 0).slice(0, 3),
       });
     } catch (e) {
@@ -164,6 +166,15 @@ export default function HomeScreen() {
               </ul>
             )}
           </section>
+          <RemoveButton
+            label="Delete everything I saved"
+            question="Delete every person, moment and call you saved here? This cannot be undone."
+            onRemove={async () => {
+              await api.deleteEverything();
+              forgetCall();
+              load();
+            }}
+          />
         </>
       )}
     </>

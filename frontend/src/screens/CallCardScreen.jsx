@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { CallLink, useCallSaved } from "../calling.jsx";
-import { Avatar, ErrorBox, Loading, formatDate, toneClass } from "../components.jsx";
+import { Avatar, ErrorBox, Loading, formatDate, toneClass, todayISO } from "../components.jsx";
 import { NextReason } from "../DemoBar.jsx";
 import { Icon } from "../icons.jsx";
+import { askLine } from "../reasons.js";
 
 /** What to talk about: one follow-up, one happy memory and one easy question. */
 export default function CallCardScreen({ personId }) {
@@ -101,9 +102,9 @@ export default function CallCardScreen({ personId }) {
         </header>
         <ul>
           {followUp && (
-            <Topic type={followUp.type} label="Ask about this" text={followUp.text} date={followUp.event_date} />
+            <Topic type={followUp.type} label="Ask about this" moment={followUp} date={followUp.event_date} />
           )}
-          {happy && <Topic type={happy.type} label="Remember this?" text={happy.text} />}
+          {happy && <Topic type={happy.type} label="Remember this?" moment={happy} />}
           <Topic type="question" label="An easy question" text={question} />
         </ul>
         <CallLink person={person} momentIds={shown.map((m) => m.id)} className="btn primary block">
@@ -144,12 +145,13 @@ export default function CallCardScreen({ personId }) {
   );
 }
 
-function Topic({ type, label, text, date }) {
+function Topic({ type, label, moment, date, text = askLine(moment, todayISO()) }) {
   return (
     <li className={type}>
       <span className="moment-type">{label}</span>
       {date && <span className="moment-date">{formatDate(date)}</span>}
       <p className="moment-text">{text}</p>
+      {moment && moment.text !== text && <p className="moment-saved">You saved: {moment.text}</p>}
     </li>
   );
 }
