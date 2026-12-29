@@ -6,6 +6,8 @@ When you live away from home, "Call Papa" is easy to ignore. "Ask Papa if he bur
 
 Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), **Call Family More** track, Dec 25 to 30, 2026.
 
+**Live app:** https://yaadhai.onrender.com (no login needed)
+
 **Jump to:** [How it works](#how-it-works) · [Set it up](#set-it-up) · [Try it in two minutes](#try-it-in-two-minutes) · [Fix a problem](#fix-a-problem) · [What is built](#what-is-built)
 
 ## Try it without a recording
